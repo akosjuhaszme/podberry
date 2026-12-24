@@ -3,11 +3,13 @@
 #include "Feed.h"
 #include "HttpUtil.h"
 #include "NetWorker.h"
+#include "PlayUtil.h"
 
 #include <QCryptographicHash>
 #include <QDataStream>
 #include <QDateTime>
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QLocale>
 #include <QSettings>
@@ -20,6 +22,20 @@ namespace {
 const char kPodcastDir[] = "/accounts/1000/shared/documents/PodBerry/Podcasts";
 const uint kAutoRefreshSeconds = 6 * 3600;
 
+// Unfinished downloads stay behind when the app is closed by force.
+void removeUnfinished()
+{
+    QDirIterator it(kPodcastDir, QStringList("*.part"), QDir::Files, QDirIterator::Subdirectories);
+    QStringList found;
+    while (it.hasNext()) {
+        const QString path = it.next();
+        if (isAudioFile(path.left(path.size() - 5).toUtf8().constData()))
+            found << path;
+    }
+    for (int i = 0; i < found.size(); ++i)
+        QFile::remove(found.at(i));
+}
+
 } // namespace
 
 Podcasts::Podcasts(QObject *parent)
@@ -29,6 +45,7 @@ Podcasts::Podcasts(QObject *parent)
     connect(this, SIGNAL(startJob(QVariantMap)), m_worker, SLOT(run(QVariantMap)));
     connect(m_worker, SIGNAL(progress(int, int)), SLOT(onProgress(int, int)));
     connect(m_worker, SIGNAL(done(QVariantMap, QVariantMap)), SLOT(onDone(QVariantMap, QVariantMap)));
+    removeUnfinished();
     m_thread.start();
     load();
     const uint now = QDateTime::currentDateTime().toTime_t();
@@ -92,11 +109,13 @@ QVariantList Podcasts::episodes(const QString &feed) const
     QStringList waiting(m_active.value("path").toString());
     for (int j = 0; j < m_queue.size(); ++j)
         waiting << m_queue.at(j).value("path").toString();
+    QStringList listed;
     for (int j = 0; j < s.episodes.size(); ++j) {
         const QVariantMap e = s.episodes.at(j).toMap();
         QVariantMap m;
         m["title"] = e.value("title");
         m["path"] = episodePath(s, e);
+        listed << m["path"].toString();
         QStringList text;
         const uint date = e.value("date").toUInt();
         if (date)
@@ -113,6 +132,20 @@ QVariantList Podcasts::episodes(const QString &feed) const
             m["state"] = QString();
         }
         m["description"] = text.join(" · ");
+        out << m;
+    }
+    // Downloads that the feed no longer has, or has under another title.
+    const QFileInfoList files = QDir(QString(kPodcastDir) + "/" + s.folder)
+                                    .entryInfoList(QDir::Files | QDir::Readable, QDir::Name | QDir::Reversed);
+    for (int j = 0; j < files.size(); ++j) {
+        const QString path = files.at(j).absoluteFilePath();
+        if (listed.contains(path) || !isAudioFile(files.at(j).fileName().toUtf8().constData()))
+            continue;
+        QVariantMap m;
+        m["title"] = files.at(j).completeBaseName();
+        m["path"] = path;
+        m["state"] = QString("downloaded");
+        m["description"] = tr("Downloaded") + " · " + tr("no longer in the feed");
         out << m;
     }
     return out;
@@ -211,7 +244,6 @@ void Podcasts::refreshAll()
     setStatus(QString());
     for (int i = 0; i < m_shows.size(); ++i)
         refresh(m_shows.at(i).feed);
-    QSettings().setValue("podcasts/checked", QDateTime::currentDateTime().toTime_t());
 }
 
 void Podcasts::markSeen(const QString &feed)
@@ -366,6 +398,8 @@ void Podcasts::onDone(const QVariantMap &job, const QVariantMap &result)
         const QString feed = job.value("url").toString();
         const bool add = job.value("add").toBool();
         int i = indexOf(feed);
+        if (error.isEmpty() && !add) // without a connection, try again at the next start
+            QSettings().setValue("podcasts/checked", QDateTime::currentDateTime().toTime_t());
         if (!error.isEmpty()) {
             const QString name = i >= 0 ? m_shows.at(i).title : job.value("title").toString();
             setStatus((name.isEmpty() ? feed : name) + ": " + error);

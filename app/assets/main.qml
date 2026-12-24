@@ -172,6 +172,9 @@ NavigationPane {
     }
 
     function fillFolders() {
+        // The section also changes without a tap, after subscribing to a show.
+        if (sectionControl.ready && sectionControl.selectedIndex != _player.section)
+            sectionControl.selectedIndex = _player.section;
         folderModel.clear();
         var shows = _player.section == 1 ? _podcasts.shows : [];
         var showFolders = {};

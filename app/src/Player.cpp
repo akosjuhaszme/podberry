@@ -91,6 +91,17 @@ int sectionOf(const QString &path)
     return Music;
 }
 
+// A file directly in an audiobook folder is a whole book, not a chapter.
+bool isWholeBook(const QString &path)
+{
+    const QString dir = QFileInfo(path).absolutePath();
+    const QList<Root> roots = searchRoots();
+    for (int i = 0; i < roots.size(); ++i)
+        if (roots.at(i).section == Audiobooks && roots.at(i).path == dir)
+            return true;
+    return false;
+}
+
 // A picture next to the audio files, the usual way for books made of many files.
 QByteArray folderCover(const QDir &dir)
 {
@@ -160,7 +171,7 @@ Player::Player(QObject *parent)
     m_section = qBound(int(Audiobooks), QSettings().value("section").toInt(), int(Music));
     if (QFileInfo(QString(kDataDir) + "/log.txt").size() > 200 * 1024)
         QFile::remove(QString(kDataDir) + "/log.txt");
-    log("--- PodBerry 0.2.3 started");
+    log("--- PodBerry 0.2.4 started");
 
     const QString last = QSettings().value("lastPath").toString();
     if (!last.isEmpty() && QFile::exists(last))
@@ -648,13 +659,14 @@ void Player::onCompleted()
         return;
     log(QString("finished at %1").arg(m_pos));
     setFinished(m_path);
-    if (m_sleepChoice < 0 || sleepTimeOver()) {
+    const bool sleep = m_sleepChoice < 0 || sleepTimeOver();
+    if (sleep) {
         log("sleep timer at the end of the file");
         setSleepChoice(0);
-        step(1, false); // ready for next time
-        return;
     }
-    step(1);
+    if (isWholeBook(m_path))
+        return; // the next file is another book
+    step(1, !sleep); // after the sleep timer only ready for next time
 }
 
 void Player::step(int direction, bool start)
@@ -689,9 +701,11 @@ void Player::save()
 
 void Player::startOver(const QString &path)
 {
+    // The open file may have been moved or deleted: then only m_key still names it.
+    const QString k = path == m_path ? m_key : key(path);
     QSettings s;
-    s.remove(key(path) + "/pos");
-    s.remove(key(path) + "/done");
+    s.remove(k + "/pos");
+    s.remove(k + "/done");
     if (path == m_path) {
         m_pos = 0;
         m_resume = 0;
@@ -711,9 +725,10 @@ void Player::setFinished(const QString &path)
         m_resume = 0;
         Q_EMIT positionChanged();
     }
+    const QString k = path == m_path ? m_key : key(path);
     QSettings s;
-    s.remove(key(path) + "/pos");
-    s.setValue(key(path) + "/done", true);
+    s.remove(k + "/pos");
+    s.setValue(k + "/done", true);
     Q_EMIT filesChanged();
 }
 

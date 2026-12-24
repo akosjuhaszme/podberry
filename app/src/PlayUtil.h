@@ -15,7 +15,7 @@ bool isAudioFile(const std::string &name);
 std::string formatTime(unsigned ms);
 
 // Where to continue: a few seconds before the saved position, or the start
-// when the file was (almost) finished or hardly begun.
-unsigned resumePosition(unsigned savedMs, unsigned durationMs);
+// when the file was hardly begun.
+unsigned resumePosition(unsigned savedMs);
 
 #endif

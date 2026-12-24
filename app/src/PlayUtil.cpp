@@ -70,11 +70,9 @@ std::string formatTime(unsigned ms)
     return buf;
 }
 
-unsigned resumePosition(unsigned savedMs, unsigned durationMs)
+unsigned resumePosition(unsigned savedMs)
 {
     if (savedMs < 5000)
-        return 0;
-    if (durationMs > 0 && savedMs + 5000 >= durationMs)
         return 0;
     return savedMs - 3000;
 }

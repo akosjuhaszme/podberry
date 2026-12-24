@@ -28,6 +28,7 @@ class Player : public QObject
     Q_PROPERTY(QString positionText READ positionText NOTIFY positionChanged)
     Q_PROPERTY(QString durationText READ durationText NOTIFY positionChanged)
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
+    Q_PROPERTY(QString logText READ logText NOTIFY logChanged)
 
 public:
     explicit Player(QObject *parent = 0);
@@ -43,6 +44,8 @@ public:
     QString positionText() const;
     QString durationText() const;
     QString status() const { return m_status; }
+    // Newest line first. Also written to Documents/PodBerry/log.txt.
+    QString logText() const { return m_log.join("\n"); }
 
     Q_INVOKABLE void rescan();
     // Files of one folder: { path, title, description }.
@@ -66,6 +69,7 @@ Q_SIGNALS:
     void playingChanged();
     void positionChanged();
     void statusChanged();
+    void logChanged();
 
 private Q_SLOTS:
     void scan();
@@ -85,6 +89,8 @@ private:
     bool prepareSource();
     void closeSource();
     void step(int direction);
+    bool stillResuming(unsigned ms);
+    void log(const QString &text);
     void setStatus(const QString &text);
     void setPlaying(bool on);
     void updateSystemInfo();
@@ -104,7 +110,9 @@ private:
     unsigned m_pos;       // last trusted position
     unsigned m_dur;
     unsigned m_resume;    // still has to jump here; 0 = done
-    int m_resumeTries;
+    int m_resumeTries;    // seeks sent since playback started
+    QTime m_seekTime;     // when the last of them was sent
+    QStringList m_log;
     QTime m_lastSave;
 };
 

@@ -51,7 +51,6 @@ public:
     // Newest line first. Also written to Documents/PodBerry/log.txt.
     QString logText() const { return m_log.join("\n"); }
 
-    Q_INVOKABLE void rescan();
     // Files of one folder: { path, title, description }.
     Q_INVOKABLE QVariantList files(const QString &folder) const;
     // Opens a file at its remembered position and starts it. Does nothing
@@ -65,6 +64,10 @@ public:
     // Forgets the position of a file.
     Q_INVOKABLE void startOver(const QString &path);
     Q_INVOKABLE void setFinished(const QString &path);
+
+public Q_SLOTS:
+    void rescan();
+    void log(const QString &text);
 
 Q_SIGNALS:
     void foldersChanged();
@@ -94,7 +97,6 @@ private:
     void closeSource();
     void step(int direction);
     bool stillResuming(unsigned ms);
-    void log(const QString &text);
     void setStatus(const QString &text);
     void setPlaying(bool on);
     void updateSystemInfo();

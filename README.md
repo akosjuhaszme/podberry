@@ -1,10 +1,10 @@
 # PodBerry
 
-Native BlackBerry 10 (Cascades) player for podcasts and audiobooks that you copy to the phone. It remembers where you stopped in every file.
+Native BlackBerry 10 (Cascades) player for podcasts and audiobooks. It subscribes to podcasts, downloads episodes, plays files that you copy to the phone, and remembers where you stopped in every file.
 
 **A rooted BlackBerry 10 phone with Development Mode is required** to install the unsigned `.bar` (CI artifact `podberry-dev-bar`).
 
-Status: **0.1.4 alpha**. Playback works on a BlackBerry Passport, also with the screen locked.
+Status: **0.2.0 alpha**. Playback works on a BlackBerry Passport, also with the screen locked.
 
 - Three sections, grouped by folder:
   - **Audiobooks**: `documents/PodBerry/Audiobooks` (one folder for each book)
@@ -18,6 +18,12 @@ Status: **0.1.4 alpha**. Playback works on a BlackBerry Passport, also with the 
 - Touch and hold a file to start it from the beginning or mark it as finished.
 - **Log** in the menu shows what the player did. The same text is in `Documents/PodBerry/log.txt` (no file names).
 
-No feed subscriptions yet: download episodes on a computer and copy them over.
+## Podcasts
+- **Find podcasts** searches Apple's public podcast directory (free, no account). You can also enter the address of an RSS feed.
+- Tap an episode to download it, tap it again to play it. Episodes are saved in `documents/PodBerry/Podcasts/<show>`.
+- Feeds are checked when you start the app, at most every 6 hours, or with **Check for new episodes**.
+- Downloads continue after a lost connection when the server allows it.
+- HTTPS goes through a bundled Mbed TLS, because the phone's own TLS is too old for many servers.
+- Not supported: shows that exist only inside one service (for example Spotify exclusives) and feeds that need a password.
 
 License: MIT.

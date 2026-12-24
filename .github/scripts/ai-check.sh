@@ -6,7 +6,7 @@
 #   AI_CHECK_IMAGE   docker image with the BB10 toolchain + lrelease (built by the workflow);
 #                    when unset, the .bar build is skipped.
 set -u
-: "${HOST_TESTS_CMD:=g++ -std=c++98 -Wall -Wextra -Werror -Iapp/src tests/test_util.cpp app/src/PlayUtil.cpp -o /tmp/podberry-test && /tmp/podberry-test}"
+: "${HOST_TESTS_CMD:=bash .github/scripts/host-tests.sh}"
 cd "$(git rev-parse --show-toplevel)"
 fail=0
 log=$(mktemp)
@@ -40,6 +40,7 @@ if [ -z "${AI_CHECK_IMAGE:-}" ]; then
   echo "skipped (AI_CHECK_IMAGE not set)"
 else
   rm -rf app/build
+  bash .github/scripts/fetch-mbedtls.sh >/dev/null 2>&1 || true
   if docker run --rm -v "$PWD":/src -w /src -e BB10_CONFIGURATION=Device-CMake \
        "$AI_CHECK_IMAGE" bb10-build app >"$log" 2>&1; then
     echo "ok"

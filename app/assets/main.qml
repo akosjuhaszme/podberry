@@ -69,26 +69,6 @@ NavigationPane {
             }
         ]
         Container {
-            Container {
-                visible: _player.hasCurrent
-                leftPadding: ui.du(2)
-                rightPadding: ui.du(2)
-                topPadding: ui.du(2)
-                bottomPadding: ui.du(1)
-                Label {
-                    text: _player.title
-                    textStyle.base: SystemDefaults.TextStyles.TitleText
-                }
-                Button {
-                    text: _player.playing ? qsTr("Now playing") : qsTr("Continue listening")
-                    horizontalAlignment: HorizontalAlignment.Fill
-                    onClicked: {
-                        if (!_player.playing)
-                            _player.togglePlay();
-                        nav.push(playerPageDefinition.createObject());
-                    }
-                }
-            }
             SegmentedControl {
                 id: sectionControl
                 property bool ready: false
@@ -106,6 +86,25 @@ NavigationPane {
                     // Not while the page is being built: that would forget the last choice.
                     if (sectionControl.ready && sectionControl.selectedIndex >= 0)
                         _player.section = sectionControl.selectedIndex;
+                }
+            }
+            Container {
+                visible: _player.continuePath != ""
+                leftPadding: ui.du(2)
+                rightPadding: ui.du(2)
+                topPadding: ui.du(2)
+                bottomPadding: ui.du(1)
+                Label {
+                    text: _player.continueTitle
+                    textStyle.base: SystemDefaults.TextStyles.TitleText
+                }
+                Button {
+                    text: _player.playing && _player.currentPath == _player.continuePath ? qsTr("Now playing") : qsTr("Continue listening")
+                    horizontalAlignment: HorizontalAlignment.Fill
+                    onClicked: {
+                        _player.open(_player.continuePath);
+                        nav.push(playerPageDefinition.createObject());
+                    }
                 }
             }
             ActivityIndicator {

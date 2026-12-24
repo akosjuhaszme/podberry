@@ -4,6 +4,7 @@
 #ifndef PLAYER_H
 #define PLAYER_H
 
+#include <QDateTime>
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -29,6 +30,10 @@ class Player : public QObject
     Q_PROPERTY(int duration READ duration NOTIFY positionChanged)
     Q_PROPERTY(QString positionText READ positionText NOTIFY positionChanged)
     Q_PROPERTY(QString durationText READ durationText NOTIFY positionChanged)
+    // Chosen sleep time in minutes, 0 = off, -1 = at the end of the file.
+    Q_PROPERTY(int sleepChoice READ sleepChoice WRITE setSleepChoice NOTIFY sleepChanged)
+    Q_PROPERTY(QString sleepText READ sleepText NOTIFY sleepChanged)
+    Q_PROPERTY(int speedPercent READ speedPercent WRITE setSpeedPercent NOTIFY speedChanged)
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
     Q_PROPERTY(QString logText READ logText NOTIFY logChanged)
 
@@ -47,6 +52,11 @@ public:
     int duration() const { return int(m_dur); }
     QString positionText() const;
     QString durationText() const;
+    int sleepChoice() const { return m_sleepChoice; }
+    void setSleepChoice(int minutes);
+    QString sleepText() const;
+    int speedPercent() const { return m_speed; }
+    void setSpeedPercent(int percent);
     QString status() const { return m_status; }
     // Newest line first. Also written to Documents/PodBerry/log.txt.
     QString logText() const { return m_log.join("\n"); }
@@ -76,6 +86,8 @@ Q_SIGNALS:
     void playingChanged();
     void positionChanged();
     void statusChanged();
+    void sleepChanged();
+    void speedChanged();
     void logChanged();
 
 private Q_SLOTS:
@@ -95,7 +107,9 @@ private:
     void startPlayback();
     bool prepareSource();
     void closeSource();
-    void step(int direction);
+    void step(int direction, bool start = true);
+    void applySpeed();
+    bool sleepTimeOver() const;
     bool stillResuming(unsigned ms);
     void setStatus(const QString &text);
     void setPlaying(bool on);
@@ -123,6 +137,9 @@ private:
     QTime m_seekTime;     // when the last of them was sent
     QStringList m_log;
     QTime m_lastSave;
+    int m_sleepChoice;
+    QDateTime m_sleepAt;  // for a choice in minutes
+    int m_speed;          // percent
 };
 
 #endif

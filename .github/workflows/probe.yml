@@ -1,0 +1,14 @@
+name: probe
+on: push
+permissions:
+  contents: read
+jobs:
+  p:
+    runs-on: ubuntu-24.04
+    container: ghcr.io/xiazy/blackberry10-toolchain@sha256:60ce49510a37ed92368cca010bbaabf97b12d209b9fab179e8491b266bb2578f
+    steps:
+      - run: |
+          for n in MediaPlayer.hpp NowPlayingConnection.hpp MediaState.hpp MediaError.hpp BufferStatus.hpp; do
+            f=$(find / -path /proc -prune -o -path "*multimedia*/$n" -print 2>/dev/null | head -1)
+            echo "#### $f"; grep -vE '^\s*(\*|/\*|//)' "$f" | grep -vE '^\s*$'
+          done

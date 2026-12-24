@@ -82,6 +82,90 @@ Page {
                 horizontalAlignment: HorizontalAlignment.Right
             }
         }
+        Container {
+            topMargin: ui.du(3)
+            DropDown {
+                id: speedDrop
+                title: qsTr("Speed")
+                Option {
+                    text: "0.8×"
+                    value: 80
+                }
+                Option {
+                    text: "1×"
+                    value: 100
+                }
+                Option {
+                    text: "1.25×"
+                    value: 125
+                }
+                Option {
+                    text: "1.5×"
+                    value: 150
+                }
+                Option {
+                    text: "1.75×"
+                    value: 175
+                }
+                Option {
+                    text: "2×"
+                    value: 200
+                }
+                onSelectedIndexChanged: {
+                    // Also called when the page shows the current choice: nothing to do then.
+                    if (speedDrop.selectedIndex >= 0 && speedDrop.selectedValue != _player.speedPercent)
+                        _player.speedPercent = speedDrop.selectedValue;
+                }
+            }
+            DropDown {
+                id: sleepDrop
+                title: qsTr("Sleep timer")
+                Option {
+                    text: qsTr("Off")
+                    value: 0
+                }
+                Option {
+                    text: qsTr("15 minutes")
+                    value: 15
+                }
+                Option {
+                    text: qsTr("30 minutes")
+                    value: 30
+                }
+                Option {
+                    text: qsTr("45 minutes")
+                    value: 45
+                }
+                Option {
+                    text: qsTr("60 minutes")
+                    value: 60
+                }
+                Option {
+                    text: qsTr("End of the file")
+                    value: -1
+                }
+                onSelectedIndexChanged: {
+                    // Also called when the page shows the current choice: nothing to do then.
+                    if (sleepDrop.selectedIndex >= 0 && sleepDrop.selectedValue != _player.sleepChoice)
+                        _player.sleepChoice = sleepDrop.selectedValue;
+                }
+            }
+            Label {
+                text: _player.sleepText
+                visible: _player.sleepText != ""
+            }
+        }
+    }
+    function choose(drop, value) {
+        for (var i = 0; i < drop.count(); ++i)
+            if (drop.at(i).value == value && drop.selectedIndex != i)
+                drop.selectedIndex = i;
+    }
+    function showSpeed() {
+        playerPage.choose(speedDrop, _player.speedPercent);
+    }
+    function showSleep() {
+        playerPage.choose(sleepDrop, _player.sleepChoice);
     }
     function sliderTouched(event) {
         if (event.isDown())
@@ -104,5 +188,9 @@ Page {
     onCreationCompleted: {
         _player.positionChanged.connect(playerPage.showPosition);
         playerPage.showPosition();
+        _player.speedChanged.connect(playerPage.showSpeed);
+        _player.sleepChanged.connect(playerPage.showSleep);
+        playerPage.showSpeed();
+        playerPage.showSleep();
     }
 }

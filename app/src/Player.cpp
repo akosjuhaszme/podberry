@@ -81,7 +81,7 @@ QList<Root> searchRoots()
 Player::Player(QObject *parent)
     : QObject(parent), m_media(new MediaPlayer(this)),
       m_system(new NowPlayingConnection("podberry", this)), m_section(0), m_scanning(false), m_playing(false),
-      m_prepared(false), m_opening(false), m_viaLink(false), m_pos(0), m_moved(false), m_dur(0), m_resume(0), m_resumeTries(0)
+      m_prepared(false), m_opening(false), m_viaLink(false), m_pos(0), m_moved(false), m_dur(0), m_resume(0), m_resumeTries(0), m_sleepChoice(0), m_speed(100)
 {
     connect(m_media, SIGNAL(positionChanged(unsigned int)), SLOT(onPosition(unsigned int)));
     connect(m_media, SIGNAL(durationChanged(unsigned int)), SLOT(onDuration(unsigned int)));
@@ -106,10 +106,11 @@ Player::Player(QObject *parent)
     QDir().mkpath(kDataDir);
     QDir().mkpath(QString(kDataDir) + "/Audiobooks");
     QDir().mkpath(QString(kDataDir) + "/Podcasts");
+    m_speed = qBound(50, QSettings().value("speed", 100).toInt(), 200);
     m_section = qBound(int(Audiobooks), QSettings().value("section").toInt(), int(Music));
     if (QFileInfo(QString(kDataDir) + "/log.txt").size() > 200 * 1024)
         QFile::remove(QString(kDataDir) + "/log.txt");
-    log("--- PodBerry 0.2.0 started");
+    log("--- PodBerry 0.2.1 started");
 
     const QString last = QSettings().value("lastPath").toString();
     if (!last.isEmpty() && QFile::exists(last))
@@ -281,6 +282,8 @@ void Player::play()
 {
     if (m_path.isEmpty())
         return;
+    if (sleepTimeOver())
+        setSleepChoice(0); // it ran out during a pause
     setPlaying(true);
     if (m_system->isAcquired())
         startPlayback();
@@ -356,7 +359,55 @@ void Player::startPlayback()
         setStatus(tr("Playback did not start. Tap Play to try again."));
         return;
     }
+    if (m_speed != 100)
+        applySpeed();
     updateSystemInfo();
+}
+
+void Player::applySpeed()
+{
+    const int result = m_media->setSpeed(m_speed / 100.0);
+    log(QString("speed %1%: result %2").arg(m_speed).arg(result));
+    if (result == MediaError::None || m_speed == 100)
+        return;
+    m_speed = 100;
+    m_media->setSpeed(1.0);
+    setStatus(tr("The phone cannot play this file at that speed."));
+    Q_EMIT speedChanged();
+}
+
+void Player::setSpeedPercent(int percent)
+{
+    percent = qBound(50, percent, 200);
+    if (percent == m_speed)
+        return;
+    m_speed = percent;
+    if (m_prepared && m_playing) // otherwise with the next play()
+        applySpeed();
+    QSettings().setValue("speed", m_speed);
+    Q_EMIT speedChanged();
+}
+
+void Player::setSleepChoice(int minutes)
+{
+    m_sleepChoice = minutes;
+    m_sleepAt = minutes > 0 ? QDateTime::currentDateTime().addSecs(minutes * 60) : QDateTime();
+    Q_EMIT sleepChanged();
+}
+
+bool Player::sleepTimeOver() const
+{
+    return m_sleepChoice > 0 && QDateTime::currentDateTime() >= m_sleepAt;
+}
+
+QString Player::sleepText() const
+{
+    if (m_sleepChoice < 0)
+        return tr("Stops at the end of this file");
+    if (m_sleepChoice == 0)
+        return QString();
+    const int left = qMax(0, QDateTime::currentDateTime().secsTo(m_sleepAt));
+    return tr("Stops in %1 min").arg((left + 59) / 60);
 }
 
 void Player::pause()
@@ -407,6 +458,16 @@ void Player::onPosition(unsigned int ms)
     m_moved = true;
     m_system->setPosition(ms);
     Q_EMIT positionChanged();
+    if (m_sleepChoice > 0) {
+        // Checked here and not with a timer: it only matters while sound plays.
+        if (sleepTimeOver()) {
+            log("sleep timer");
+            pause();
+            setSleepChoice(0);
+            return;
+        }
+        Q_EMIT sleepChanged(); // minutes left
+    }
     if (m_lastSave.isNull() || m_lastSave.elapsed() > int(kSaveEveryMs))
         save();
 }
@@ -493,15 +554,21 @@ void Player::onCompleted()
         return;
     log(QString("finished at %1").arg(m_pos));
     setFinished(m_path);
+    if (m_sleepChoice < 0 || sleepTimeOver()) {
+        log("sleep timer at the end of the file");
+        setSleepChoice(0);
+        step(1, false); // ready for next time
+        return;
+    }
     step(1);
 }
 
-void Player::step(int direction)
+void Player::step(int direction, bool start)
 {
     const QStringList list = paths(QFileInfo(m_path).absolutePath());
     const int i = list.indexOf(m_path);
     if (i >= 0 && i + direction >= 0 && i + direction < list.size()) {
-        load(list.at(i + direction), true);
+        load(list.at(i + direction), start);
         return;
     }
 }

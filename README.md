@@ -6,6 +6,14 @@ Native BlackBerry 10 (Cascades) player for podcasts and audiobooks. It subscribe
 
 Status: **0.2.3 alpha**. Playback works on a BlackBerry Passport, also with the screen locked.
 
+<p>
+  <img src="docs/screenshots/player.png" width="270" alt="Player with speed and sleep timer">
+  <img src="docs/screenshots/audiobooks.png" width="270" alt="Audiobooks section">
+  <img src="docs/screenshots/podcasts.png" width="270" alt="Podcasts section">
+</p>
+
+Cover pictures belong to their owners and are not covered by the MIT license.
+
 - Three sections, grouped by folder:
   - **Audiobooks**: `documents/PodBerry/Audiobooks` (one folder for each book)
   - **Podcasts**: `documents/PodBerry/Podcasts`

@@ -107,6 +107,7 @@ private:
     int m_section;
     bool m_scanning;
     QString m_path;       // current file
+    QString m_key;        // its settings key
     QString m_status;
     bool m_playing;       // what the user wants to hear, not the engine's state
     bool m_prepared;      // the engine has the current file open

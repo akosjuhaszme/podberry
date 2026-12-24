@@ -117,10 +117,25 @@ Player::Player(QObject *parent)
     rescan();
 }
 
+// Name and size, not the folder: a file keeps its position when it is moved.
 QString Player::key(const QString &path)
 {
-    return "files/" + QString::fromLatin1(
+    const QFileInfo info(path);
+    const QByteArray id = info.fileName().toUtf8() + '/' + QByteArray::number(info.size());
+    const QString k = "files/" + QString::fromLatin1(
+        QCryptographicHash::hash(id, QCryptographicHash::Md5).toHex());
+    // Up to 0.1.2 the key was the full path: take over what was saved that way.
+    const QString old = "files/" + QString::fromLatin1(
         QCryptographicHash::hash(path.toUtf8(), QCryptographicHash::Md5).toHex());
+    QSettings s;
+    static const char *const names[] = { "/pos", "/dur", "/done" };
+    for (size_t n = 0; n < sizeof names / sizeof names[0]; ++n)
+        if (s.contains(old + names[n])) {
+            if (!s.contains(k + names[n]))
+                s.setValue(k + names[n], s.value(old + names[n]));
+            s.remove(old + names[n]);
+        }
+    return k;
 }
 
 QString Player::title() const { return QFileInfo(m_path).completeBaseName(); }
@@ -227,6 +242,7 @@ void Player::load(const QString &path, bool start)
     closeSource();
     QSettings s;
     m_path = path;
+    m_key = key(path); // kept, because the file can be moved while it is open
     m_viaLink = false;
     m_dur = s.value(key(path) + "/dur").toUInt();
     m_pos = resumePosition(s.value(key(path) + "/pos").toUInt());
@@ -496,7 +512,7 @@ void Player::save()
         return;
     m_lastSave.start();
     QSettings s;
-    const QString k = key(m_path);
+    const QString k = m_key;
     if (m_pos > 0) {
         s.setValue(k + "/pos", m_pos);
         s.remove(k + "/done");

@@ -13,6 +13,7 @@ Status: **0.1.3 alpha**. Playback works on a BlackBerry Passport, also with the 
 - PodBerry creates the first two on the phone. The same folders on the memory card, and top-level `audiobooks`, `books` and `podcasts` folders, work too.
 - Files play in natural order (chapter 2 before chapter 10), and the next one starts by itself.
 - Formats depend on the phone: MP3 and M4A/AAC are the safe choices. M4B (audiobook) files are listed too. Files with copy protection do not play.
+- A file keeps its position when you move it to another folder.
 - Touch and hold a file to start it from the beginning or mark it as finished.
 - **Log** in the menu shows what the player did. The same text is in `Documents/PodBerry/log.txt` (no file names).
 

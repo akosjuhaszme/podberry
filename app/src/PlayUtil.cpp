@@ -72,7 +72,6 @@ std::string formatTime(unsigned ms)
 
 unsigned resumePosition(unsigned savedMs)
 {
-    if (savedMs < 5000)
-        return 0;
-    return savedMs - 3000;
+    const unsigned rewind = 30000;
+    return savedMs > rewind ? savedMs - rewind : 0;
 }

@@ -81,7 +81,7 @@ QList<Root> searchRoots()
 Player::Player(QObject *parent)
     : QObject(parent), m_media(new MediaPlayer(this)),
       m_system(new NowPlayingConnection("podberry", this)), m_section(0), m_scanning(false), m_playing(false),
-      m_prepared(false), m_opening(false), m_viaLink(false), m_pos(0), m_dur(0), m_resume(0), m_resumeTries(0)
+      m_prepared(false), m_opening(false), m_viaLink(false), m_pos(0), m_moved(false), m_dur(0), m_resume(0), m_resumeTries(0)
 {
     connect(m_media, SIGNAL(positionChanged(unsigned int)), SLOT(onPosition(unsigned int)));
     connect(m_media, SIGNAL(durationChanged(unsigned int)), SLOT(onDuration(unsigned int)));
@@ -109,7 +109,7 @@ Player::Player(QObject *parent)
     m_section = qBound(int(Audiobooks), QSettings().value("section").toInt(), int(Music));
     if (QFileInfo(QString(kDataDir) + "/log.txt").size() > 200 * 1024)
         QFile::remove(QString(kDataDir) + "/log.txt");
-    log("--- PodBerry 0.1.3 started");
+    log("--- PodBerry 0.1.4 started");
 
     const QString last = QSettings().value("lastPath").toString();
     if (!last.isEmpty() && QFile::exists(last))
@@ -246,6 +246,7 @@ void Player::load(const QString &path, bool start)
     m_viaLink = false;
     m_dur = s.value(key(path) + "/dur").toUInt();
     m_pos = resumePosition(s.value(key(path) + "/pos").toUInt());
+    m_moved = false;
     m_resume = m_pos;
     m_resumeTries = 0;
     s.setValue("lastPath", path);
@@ -383,6 +384,7 @@ void Player::seekTo(int ms)
     if (m_dur > 1000 && target > m_dur - 1000)
         target = m_dur - 1000;
     m_pos = target;
+    m_moved = true;
     if (!m_prepared || m_resume > 0)
         m_resume = target;
     if (m_prepared) {
@@ -402,6 +404,7 @@ void Player::onPosition(unsigned int ms)
     if (ms == 0 && m_pos > 2000)
         return; // reported while the engine stops or changes file
     m_pos = ms;
+    m_moved = true;
     m_system->setPosition(ms);
     Q_EMIT positionChanged();
     if (m_lastSave.isNull() || m_lastSave.elapsed() > int(kSaveEveryMs))
@@ -513,7 +516,8 @@ void Player::save()
     m_lastSave.start();
     QSettings s;
     const QString k = m_key;
-    if (m_pos > 0) {
+    // Opening a file without playing it must not move its saved position back.
+    if (m_moved && m_pos > 0) {
         s.setValue(k + "/pos", m_pos);
         s.remove(k + "/done");
     }

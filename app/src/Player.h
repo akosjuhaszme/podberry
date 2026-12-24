@@ -114,6 +114,7 @@ private:
     bool m_opening;       // inside prepareSource()
     bool m_viaLink;       // .m4b opened through a link named .m4a
     unsigned m_pos;       // last trusted position
+    bool m_moved;         // m_pos is newer than the saved position
     unsigned m_dur;
     unsigned m_resume;    // still has to jump here; 0 = done
     int m_resumeTries;    // seeks sent since playback started

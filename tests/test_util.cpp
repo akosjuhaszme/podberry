@@ -28,10 +28,10 @@ int main()
     CHECK(formatTime(3661000) == "1:01:01");
     CHECK(formatTime(36000000) == "10:00:00");
 
-    CHECK(resumePosition(4000, 100000) == 0);
-    CHECK(resumePosition(60000, 100000) == 57000);
-    CHECK(resumePosition(60000, 0) == 57000);
-    CHECK(resumePosition(96000, 100000) == 0);
+    CHECK(resumePosition(0) == 0);
+    CHECK(resumePosition(4999) == 0);
+    CHECK(resumePosition(5000) == 2000);
+    CHECK(resumePosition(60000) == 57000);
 
     if (!failures)
         printf("all tests passed\n");

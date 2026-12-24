@@ -22,6 +22,11 @@ using namespace bb::multimedia;
 namespace {
 
 const unsigned kSaveEveryMs = 5000;
+const int kMaxResumeTries = 5;
+const int kRetrySeekMs = 6000;   // long files can take a while to seek
+const int kConfirmSeekMs = 1500; // younger position reports may only echo the request
+const int kLogLines = 200;
+const char kLogDir[] = "/accounts/1000/shared/documents/PodBerry";
 
 std::string utf8(const QString &s)
 {
@@ -79,6 +84,11 @@ Player::Player(QObject *parent)
     connect(m_system, SIGNAL(previous()), SLOT(previousFile()));
 
     connect(QCoreApplication::instance(), SIGNAL(aboutToQuit()), SLOT(save()));
+
+    QDir().mkpath(kLogDir);
+    if (QFileInfo(QString(kLogDir) + "/log.txt").size() > 200 * 1024)
+        QFile::remove(QString(kLogDir) + "/log.txt");
+    log("--- PodBerry 0.1.1 started");
 
     const QString last = QSettings().value("lastPath").toString();
     if (!last.isEmpty() && QFile::exists(last))
@@ -176,10 +186,12 @@ void Player::load(const QString &path, bool start)
     m_path = path;
     m_viaLink = false;
     m_dur = s.value(key(path) + "/dur").toUInt();
-    m_pos = resumePosition(s.value(key(path) + "/pos").toUInt(), m_dur);
+    m_pos = resumePosition(s.value(key(path) + "/pos").toUInt());
     m_resume = m_pos;
     m_resumeTries = 0;
     s.setValue("lastPath", path);
+    log(QString("load: saved %1, duration %2, continue at %3")
+            .arg(s.value(key(path) + "/pos").toUInt()).arg(m_dur).arg(m_pos));
     setStatus(QString());
     Q_EMIT currentChanged();
     Q_EMIT positionChanged();
@@ -239,6 +251,7 @@ bool Player::prepareSource()
     m_prepared = m_media->setSourceUrl(QUrl::fromLocalFile(file)) == MediaError::None
                  && m_media->prepare() == MediaError::None;
     m_opening = false;
+    log(QString("prepare: %1, link %2").arg(m_prepared ? "ok" : "failed").arg(m_viaLink));
     return m_prepared;
 }
 
@@ -265,13 +278,20 @@ void Player::startPlayback()
             return;
         }
     }
-    if (m_resume > 0)
-        m_media->seekTime(m_resume);
-    if (m_media->play() != MediaError::None) {
+    m_resumeTries = 0;
+    m_seekTime.start();
+    if (m_resume > 0) {
+        // Saves hearing the start when the engine honours it before play();
+        // stillResuming() checks and repeats it.
+        const int seek = m_media->seekTime(m_resume);
+        log(QString("seek before play to %1: result %2").arg(m_resume).arg(seek));
+    }
+    const int result = m_media->play();
+    log(QString("play: result %1").arg(result));
+    if (result != MediaError::None) {
         // Open the file again from the last position on the next try.
         closeSource();
         m_resume = m_pos;
-        m_resumeTries = 0;
         setPlaying(false);
         setStatus(tr("Playback did not start. Tap Play to try again."));
         return;
@@ -287,6 +307,7 @@ void Player::pause()
     if (m_prepared)
         m_media->pause();
     save();
+    log(QString("pause: saved %1").arg(m_pos));
     m_system->setMediaState(MediaState::Paused);
 }
 
@@ -303,13 +324,11 @@ void Player::seekTo(int ms)
     if (m_dur > 1000 && target > m_dur - 1000)
         target = m_dur - 1000;
     m_pos = target;
-    if (m_prepared && m_resume == 0) {
-        m_media->seekTime(target);
-    } else {
+    if (!m_prepared || m_resume > 0)
         m_resume = target;
-        m_resumeTries = 0;
-        if (m_prepared)
-            m_media->seekTime(target);
+    if (m_prepared) {
+        m_seekTime.start();
+        log(QString("seek by user to %1: result %2").arg(target).arg(int(m_media->seekTime(target))));
     }
     save();
     Q_EMIT positionChanged();
@@ -319,22 +338,8 @@ void Player::onPosition(unsigned int ms)
 {
     if (!m_prepared || !m_playing)
         return;
-    if (m_resume > 0) {
-        // Not there yet: never let the start of the file overwrite the saved position.
-        if (ms + 5000 < m_resume) {
-            if (m_resumeTries < 5) {
-                ++m_resumeTries;
-                m_media->seekTime(m_resume);
-            } else {
-                pause();
-                setStatus(tr("Could not jump to the saved position (%1). Tap Play to try again.")
-                              .arg(timeText(m_resume)));
-                m_resumeTries = 0;
-            }
-            return;
-        }
-        m_resume = 0;
-    }
+    if (m_resume > 0 && stillResuming(ms))
+        return; // never let the start of the file overwrite the saved position
     if (ms == 0 && m_pos > 2000)
         return; // reported while the engine stops or changes file
     m_pos = ms;
@@ -344,10 +349,52 @@ void Player::onPosition(unsigned int ms)
         save();
 }
 
+// The engine may report the requested position at once and still play from the
+// start, so a jump only counts when a later report confirms it.
+bool Player::stillResuming(unsigned ms)
+{
+    const int age = m_seekTime.elapsed();
+    const bool there = ms + 5000 >= m_resume;
+    log(QString("resume: at %1, want %2, %3 ms after seek").arg(ms).arg(m_resume).arg(age));
+    if (there && age >= kConfirmSeekMs) {
+        m_resume = 0;
+        setStatus(QString());
+        return false;
+    }
+    if (there || (m_resumeTries > 0 && age < kRetrySeekMs))
+        return true;
+    if (m_resumeTries >= kMaxResumeTries) {
+        const QString wanted = timeText(m_resume);
+        pause();
+        setStatus(tr("Could not jump to the saved position (%1). Tap Play to try again.").arg(wanted));
+        return true;
+    }
+    ++m_resumeTries;
+    m_seekTime.start();
+    setStatus(tr("Jumping to %1").arg(timeText(m_resume)));
+    log(QString("seek %1 to %2: result %3").arg(m_resumeTries).arg(m_resume)
+            .arg(int(m_media->seekTime(m_resume))));
+    return true;
+}
+
+void Player::log(const QString &text)
+{
+    const QString line = QDateTime::currentDateTime().toString("MM-dd hh:mm:ss ") + text;
+    m_log.prepend(line);
+    while (m_log.size() > kLogLines)
+        m_log.removeLast();
+    QFile f(QString(kLogDir) + "/log.txt");
+    if (f.open(QIODevice::Append | QIODevice::Text))
+        f.write(line.toUtf8() + "\n");
+    Q_EMIT logChanged();
+}
+
 void Player::onDuration(unsigned int ms)
 {
     if (ms == 0 || m_path.isEmpty())
         return;
+    if (ms != m_dur)
+        log(QString("duration: %1").arg(ms));
     m_dur = ms;
     m_system->setDuration(ms);
     Q_EMIT positionChanged();
@@ -355,19 +402,20 @@ void Player::onDuration(unsigned int ms)
 
 void Player::onState(MediaState::Type state)
 {
+    log(QString("engine state: %1").arg(int(state)));
     // Something else (for example a call) paused the engine.
     if (state == MediaState::Paused && m_prepared && m_playing)
         pause();
 }
 
-void Player::onError(MediaError::Type, unsigned int)
+void Player::onError(MediaError::Type error, unsigned int position)
 {
+    log(QString("error: %1 at %2").arg(int(error)).arg(position));
     if (m_path.isEmpty() || m_opening)
         return;
     const bool retry = m_playing && !m_viaLink && m_path.endsWith(".m4b", Qt::CaseInsensitive);
     closeSource();
     m_resume = m_pos;
-    m_resumeTries = 0;
     if (retry) {
         m_viaLink = true;
         startPlayback();
@@ -381,6 +429,7 @@ void Player::onCompleted()
 {
     if (m_path.isEmpty())
         return;
+    log(QString("finished at %1").arg(m_pos));
     setFinished(m_path);
     step(1);
 }

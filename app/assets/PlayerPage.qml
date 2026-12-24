@@ -3,8 +3,9 @@ import bb.cascades 1.4
 
 Page {
     id: playerPage
-    // true while the slider is moved by the player, not by a finger
-    property bool updating: false
+    // The last slider value set by the player. Change signals for it can arrive
+    // late, so a finger is recognised by the distance from this value.
+    property real shownValue: 0
     property bool dragging: false
     titleBar: TitleBar {
         title: _player.folderName
@@ -62,13 +63,14 @@ Page {
             enabled: _player.duration > 0
             horizontalAlignment: HorizontalAlignment.Fill
             onImmediateValueChanged: {
-                if (!playerPage.updating)
+                if (Math.abs(seekSlider.immediateValue - playerPage.shownValue) > 2000)
                     playerPage.dragging = true;
             }
             onValueChanged: {
-                if (playerPage.updating || !playerPage.dragging) return;
+                if (!playerPage.dragging) return;
                 playerPage.dragging = false;
-                _player.seekTo(Math.round(seekSlider.value));
+                if (Math.abs(seekSlider.value - playerPage.shownValue) > 2000)
+                    _player.seekTo(Math.round(seekSlider.value));
             }
         }
         Container {
@@ -86,10 +88,9 @@ Page {
     }
     function showPosition() {
         if (playerPage.dragging) return;
-        playerPage.updating = true;
+        playerPage.shownValue = _player.duration > 0 ? _player.position : 0;
         seekSlider.toValue = _player.duration > 0 ? _player.duration : 1;
-        seekSlider.value = _player.duration > 0 ? _player.position : 0;
-        playerPage.updating = false;
+        seekSlider.value = playerPage.shownValue;
     }
     onCreationCompleted: {
         _player.positionChanged.connect(playerPage.showPosition);

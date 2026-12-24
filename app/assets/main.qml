@@ -14,6 +14,10 @@ NavigationPane {
             source: "asset:///PlayerPage.qml"
         },
         ComponentDefinition {
+            id: logPageDefinition
+            source: "asset:///LogPage.qml"
+        },
+        ComponentDefinition {
             id: aboutPageDefinition
             source: "asset:///AboutPage.qml"
         }
@@ -37,6 +41,11 @@ NavigationPane {
                 title: qsTr("Rescan")
                 ActionBar.placement: ActionBarPlacement.InOverflow
                 onTriggered: _player.rescan()
+            },
+            ActionItem {
+                title: qsTr("Log")
+                ActionBar.placement: ActionBarPlacement.InOverflow
+                onTriggered: nav.push(logPageDefinition.createObject())
             }
         ]
         Container {

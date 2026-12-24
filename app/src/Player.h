@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: MIT
+// Lists audio files in the shared folders and plays them, remembering the
+// position of every file.
+#ifndef PLAYER_H
+#define PLAYER_H
+
+#include <QObject>
+#include <QString>
+#include <QStringList>
+#include <QTime>
+#include <QVariantList>
+#include <bb/multimedia/MediaError>
+#include <bb/multimedia/MediaState>
+
+namespace bb { namespace multimedia { class MediaPlayer; class NowPlayingConnection; } }
+
+class Player : public QObject
+{
+    Q_OBJECT
+    Q_PROPERTY(QVariantList folders READ folders NOTIFY foldersChanged)
+    Q_PROPERTY(bool scanning READ scanning NOTIFY foldersChanged)
+    Q_PROPERTY(bool hasCurrent READ hasCurrent NOTIFY currentChanged)
+    Q_PROPERTY(QString title READ title NOTIFY currentChanged)
+    Q_PROPERTY(QString folderName READ folderName NOTIFY currentChanged)
+    Q_PROPERTY(bool playing READ playing NOTIFY playingChanged)
+    Q_PROPERTY(int position READ position NOTIFY positionChanged)
+    Q_PROPERTY(int duration READ duration NOTIFY positionChanged)
+    Q_PROPERTY(QString positionText READ positionText NOTIFY positionChanged)
+    Q_PROPERTY(QString durationText READ durationText NOTIFY positionChanged)
+    Q_PROPERTY(QString status READ status NOTIFY statusChanged)
+
+public:
+    explicit Player(QObject *parent = 0);
+
+    QVariantList folders() const { return m_folders; }
+    bool scanning() const { return m_scanning; }
+    bool hasCurrent() const { return !m_path.isEmpty(); }
+    QString title() const;
+    QString folderName() const;
+    bool playing() const { return m_playing; }
+    int position() const { return int(m_pos); }
+    int duration() const { return int(m_dur); }
+    QString positionText() const;
+    QString durationText() const;
+    QString status() const { return m_status; }
+
+    Q_INVOKABLE void rescan();
+    // Files of one folder: { path, title, description }.
+    Q_INVOKABLE QVariantList files(const QString &folder) const;
+    // Opens a file at its remembered position and starts it. Does nothing
+    // more than resume when it is already the current file.
+    Q_INVOKABLE void open(const QString &path);
+    Q_INVOKABLE void togglePlay();
+    Q_INVOKABLE void skip(int ms);
+    Q_INVOKABLE void seekTo(int ms);
+    Q_INVOKABLE void nextFile();
+    Q_INVOKABLE void previousFile();
+    // Forgets the position of a file.
+    Q_INVOKABLE void startOver(const QString &path);
+    Q_INVOKABLE void setFinished(const QString &path);
+
+Q_SIGNALS:
+    void foldersChanged();
+    void filesChanged();
+    void currentChanged();
+    void playingChanged();
+    void positionChanged();
+    void statusChanged();
+
+private Q_SLOTS:
+    void scan();
+    void play();
+    void pause();
+    void onAcquired();
+    void onPosition(unsigned int ms);
+    void onDuration(unsigned int ms);
+    void onState(bb::multimedia::MediaState::Type state);
+    void onError(bb::multimedia::MediaError::Type error, unsigned int position);
+    void onCompleted();
+    void save();
+
+private:
+    void load(const QString &path, bool start);
+    void startPlayback();
+    bool prepareSource();
+    void closeSource();
+    void step(int direction);
+    void setStatus(const QString &text);
+    void setPlaying(bool on);
+    void updateSystemInfo();
+    QStringList paths(const QString &folder) const;
+    static QString key(const QString &path);
+
+    bb::multimedia::MediaPlayer *m_media;
+    bb::multimedia::NowPlayingConnection *m_system;
+    QVariantList m_folders;
+    bool m_scanning;
+    QString m_path;       // current file
+    QString m_status;
+    bool m_playing;       // what the user wants to hear, not the engine's state
+    bool m_prepared;      // the engine has the current file open
+    bool m_opening;       // inside prepareSource()
+    bool m_viaLink;       // .m4b opened through a link named .m4a
+    unsigned m_pos;       // last trusted position
+    unsigned m_dur;
+    unsigned m_resume;    // still has to jump here; 0 = done
+    int m_resumeTries;
+    QTime m_lastSave;
+};
+
+#endif

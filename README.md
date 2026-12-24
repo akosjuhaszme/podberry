@@ -4,7 +4,7 @@ Native BlackBerry 10 (Cascades) player for podcasts and audiobooks. It subscribe
 
 **A rooted BlackBerry 10 phone with Development Mode is required** to install the unsigned `.bar` (CI artifact `podberry-dev-bar`).
 
-Status: **0.2.1 alpha**. Playback works on a BlackBerry Passport, also with the screen locked.
+Status: **0.2.2 alpha**. Playback works on a BlackBerry Passport, also with the screen locked.
 
 - Three sections, grouped by folder:
   - **Audiobooks**: `documents/PodBerry/Audiobooks` (one folder for each book)
@@ -14,6 +14,7 @@ Status: **0.2.1 alpha**. Playback works on a BlackBerry Passport, also with the 
 - Files play in natural order (chapter 2 before chapter 10), and the next one starts by itself.
 - Formats depend on the phone: MP3 and M4A/AAC are the safe choices. M4B (audiobook) files are listed too. Files with copy protection do not play.
 - When you open a file again, it continues 30 seconds before the point where you stopped.
+- **Continue listening** above the list follows the section: it offers the file you played last there.
 - A file keeps its position when you move it to another folder.
 - Sleep timer (15 to 60 minutes, or the end of the file) and playback speed (0.8 to 2 times).
 - Touch and hold a file to start it from the beginning or mark it as finished.

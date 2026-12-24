@@ -21,6 +21,10 @@ class Player : public QObject
     Q_PROPERTY(QVariantList folders READ folders NOTIFY foldersChanged)
     // 0 audiobooks, 1 podcasts, 2 music and downloads; folders lists only this one.
     Q_PROPERTY(int section READ section WRITE setSection NOTIFY foldersChanged)
+    // The file played last in the chosen section, "" if there is none.
+    Q_PROPERTY(QString continuePath READ continuePath NOTIFY continueChanged)
+    Q_PROPERTY(QString continueTitle READ continueTitle NOTIFY continueChanged)
+    Q_PROPERTY(QString currentPath READ currentPath NOTIFY currentChanged)
     Q_PROPERTY(bool scanning READ scanning NOTIFY foldersChanged)
     Q_PROPERTY(bool hasCurrent READ hasCurrent NOTIFY currentChanged)
     Q_PROPERTY(QString title READ title NOTIFY currentChanged)
@@ -43,6 +47,9 @@ public:
     QVariantList folders() const;
     int section() const { return m_section; }
     void setSection(int section);
+    QString continuePath() const;
+    QString continueTitle() const;
+    QString currentPath() const { return m_path; }
     bool scanning() const { return m_scanning; }
     bool hasCurrent() const { return !m_path.isEmpty(); }
     QString title() const;
@@ -81,6 +88,7 @@ public Q_SLOTS:
 
 Q_SIGNALS:
     void foldersChanged();
+    void continueChanged();
     void filesChanged();
     void currentChanged();
     void playingChanged();

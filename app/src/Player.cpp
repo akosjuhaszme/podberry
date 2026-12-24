@@ -76,6 +76,15 @@ QList<Root> searchRoots()
     return roots;
 }
 
+int sectionOf(const QString &path)
+{
+    const QList<Root> roots = searchRoots();
+    for (int i = 0; i < roots.size(); ++i)
+        if (path.startsWith(roots.at(i).path + "/"))
+            return roots.at(i).section;
+    return Music;
+}
+
 } // namespace
 
 Player::Player(QObject *parent)
@@ -110,7 +119,7 @@ Player::Player(QObject *parent)
     m_section = qBound(int(Audiobooks), QSettings().value("section").toInt(), int(Music));
     if (QFileInfo(QString(kDataDir) + "/log.txt").size() > 200 * 1024)
         QFile::remove(QString(kDataDir) + "/log.txt");
-    log("--- PodBerry 0.2.1 started");
+    log("--- PodBerry 0.2.2 started");
 
     const QString last = QSettings().value("lastPath").toString();
     if (!last.isEmpty() && QFile::exists(last))
@@ -160,7 +169,16 @@ void Player::setSection(int section)
     m_section = section;
     QSettings().setValue("section", section);
     Q_EMIT foldersChanged();
+    Q_EMIT continueChanged();
 }
+
+QString Player::continuePath() const
+{
+    const QString path = QSettings().value(QString("last/%1").arg(m_section)).toString();
+    return QFile::exists(path) ? path : QString();
+}
+
+QString Player::continueTitle() const { return QFileInfo(continuePath()).completeBaseName(); }
 
 void Player::rescan()
 {
@@ -199,6 +217,7 @@ void Player::scan()
     }
     m_scanning = false;
     Q_EMIT foldersChanged();
+    Q_EMIT continueChanged(); // files may be gone
 }
 
 QStringList Player::paths(const QString &folder) const
@@ -251,10 +270,12 @@ void Player::load(const QString &path, bool start)
     m_resume = m_pos;
     m_resumeTries = 0;
     s.setValue("lastPath", path);
+    s.setValue(QString("last/%1").arg(sectionOf(path)), path);
     log(QString("load: saved %1, duration %2, continue at %3")
             .arg(s.value(key(path) + "/pos").toUInt()).arg(m_dur).arg(m_pos));
     setStatus(QString());
     Q_EMIT currentChanged();
+    Q_EMIT continueChanged();
     Q_EMIT positionChanged();
     if (start)
         play();

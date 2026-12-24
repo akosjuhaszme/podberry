@@ -3,10 +3,10 @@ import bb.cascades 1.4
 
 Page {
     id: playerPage
-    // The last slider value set by the player. Change signals for it can arrive
-    // late, so a finger is recognised by the distance from this value.
-    property real shownValue: 0
-    property bool dragging: false
+    // Only a finger on the slider may seek: its value also changes when the page
+    // opens and while the file plays.
+    property bool fingerOnSlider: false
+    property int updatesSinceRelease: 0
     titleBar: TitleBar {
         title: _player.folderName
     }
@@ -62,15 +62,12 @@ Page {
             toValue: 1
             enabled: _player.duration > 0
             horizontalAlignment: HorizontalAlignment.Fill
-            onImmediateValueChanged: {
-                if (Math.abs(seekSlider.immediateValue - playerPage.shownValue) > 2000)
-                    playerPage.dragging = true;
-            }
+            onTouch: playerPage.sliderTouched(event)
+            onTouchCapture: playerPage.sliderTouched(event)
             onValueChanged: {
-                if (!playerPage.dragging) return;
-                playerPage.dragging = false;
-                if (Math.abs(seekSlider.value - playerPage.shownValue) > 2000)
-                    _player.seekTo(Math.round(seekSlider.value));
+                if (!playerPage.fingerOnSlider) return;
+                playerPage.fingerOnSlider = false;
+                _player.seekTo(Math.round(seekSlider.value));
             }
         }
         Container {
@@ -86,11 +83,23 @@ Page {
             }
         }
     }
+    function sliderTouched(event) {
+        if (event.isDown())
+            playerPage.fingerOnSlider = true;
+        playerPage.updatesSinceRelease = 0;
+        if (event.isUp() || event.isCancel())
+            playerPage.updatesSinceRelease = 1;
+    }
     function showPosition() {
-        if (playerPage.dragging) return;
-        playerPage.shownValue = _player.duration > 0 ? _player.position : 0;
+        if (playerPage.fingerOnSlider) {
+            // Released without a new value: follow the player again after a moment.
+            if (playerPage.updatesSinceRelease == 0) return;
+            playerPage.updatesSinceRelease = playerPage.updatesSinceRelease + 1;
+            if (playerPage.updatesSinceRelease < 4) return;
+            playerPage.fingerOnSlider = false;
+        }
         seekSlider.toValue = _player.duration > 0 ? _player.duration : 1;
-        seekSlider.value = playerPage.shownValue;
+        seekSlider.value = _player.duration > 0 ? _player.position : 0;
     }
     onCreationCompleted: {
         _player.positionChanged.connect(playerPage.showPosition);

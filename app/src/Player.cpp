@@ -88,7 +88,7 @@ Player::Player(QObject *parent)
     QDir().mkpath(kLogDir);
     if (QFileInfo(QString(kLogDir) + "/log.txt").size() > 200 * 1024)
         QFile::remove(QString(kLogDir) + "/log.txt");
-    log("--- PodBerry 0.1.1 started");
+    log("--- PodBerry 0.1.2 started");
 
     const QString last = QSettings().value("lastPath").toString();
     if (!last.isEmpty() && QFile::exists(last))

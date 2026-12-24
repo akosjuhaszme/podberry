@@ -69,6 +69,25 @@ NavigationPane {
                     }
                 }
             }
+            SegmentedControl {
+                id: sectionControl
+                property bool ready: false
+                horizontalAlignment: HorizontalAlignment.Fill
+                Option {
+                    text: qsTr("Audiobooks")
+                }
+                Option {
+                    text: qsTr("Podcasts")
+                }
+                Option {
+                    text: qsTr("Music")
+                }
+                onSelectedIndexChanged: {
+                    // Not while the page is being built: that would forget the last choice.
+                    if (sectionControl.ready && sectionControl.selectedIndex >= 0)
+                        _player.section = sectionControl.selectedIndex;
+                }
+            }
             ActivityIndicator {
                 running: _player.scanning
                 visible: _player.scanning
@@ -77,7 +96,9 @@ NavigationPane {
             Label {
                 visible: !_player.scanning && _player.folders.length == 0
                 multiline: true
-                text: qsTr("No audio files found. Copy them to the podcasts, audiobooks, music, downloads or books folder of the phone or its memory card, then choose Rescan.")
+                text: _player.section == 0 ? qsTr("No audiobooks yet. Copy them to documents/PodBerry/Audiobooks on the phone, one folder for each book, then choose Rescan.")
+                    : _player.section == 1 ? qsTr("No podcasts yet. Copy them to documents/PodBerry/Podcasts on the phone, then choose Rescan.")
+                    : qsTr("No audio files in the music and downloads folders.")
             }
             ListView {
                 dataModel: ArrayDataModel {
@@ -116,5 +137,7 @@ NavigationPane {
     onCreationCompleted: {
         _player.foldersChanged.connect(nav.fillFolders);
         nav.fillFolders();
+        sectionControl.selectedIndex = _player.section;
+        sectionControl.ready = true;
     }
 }

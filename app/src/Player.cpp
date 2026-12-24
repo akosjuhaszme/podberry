@@ -26,7 +26,7 @@ const int kMaxResumeTries = 5;
 const int kRetrySeekMs = 6000;   // long files can take a while to seek
 const int kConfirmSeekMs = 1500; // younger position reports may only echo the request
 const int kLogLines = 200;
-const char kLogDir[] = "/accounts/1000/shared/documents/PodBerry";
+const char kDataDir[] = "/accounts/1000/shared/documents/PodBerry";
 
 std::string utf8(const QString &s)
 {
@@ -44,16 +44,34 @@ QString timeText(unsigned ms)
     return QString::fromLatin1(formatTime(ms).c_str());
 }
 
-QStringList searchRoots()
+enum Section { Audiobooks = 0, Podcasts = 1, Music = 2 };
+
+struct Root {
+    QString path;
+    int section;
+};
+
+QList<Root> searchRoots()
 {
-    QStringList bases, names, roots;
+    static const struct { const char *name; int section; } names[] = {
+        { "documents/PodBerry/Audiobooks", Audiobooks },
+        { "audiobooks", Audiobooks },
+        { "books", Audiobooks },
+        { "documents/PodBerry/Podcasts", Podcasts },
+        { "podcasts", Podcasts },
+        { "music", Music },
+        { "downloads", Music }
+    };
+    QStringList bases;
     bases << "/accounts/1000/shared" << "/accounts/1000/removable/sdcard";
-    names << "podcasts" << "audiobooks" << "music" << "downloads" << "books";
+    QList<Root> roots;
     for (int i = 0; i < bases.size(); ++i)
-        for (int j = 0; j < names.size(); ++j) {
-            const QString dir = bases.at(i) + "/" + names.at(j);
-            if (QDir(dir).exists())
-                roots << dir;
+        for (size_t j = 0; j < sizeof names / sizeof names[0]; ++j) {
+            Root r;
+            r.path = bases.at(i) + "/" + names[j].name;
+            r.section = names[j].section;
+            if (QDir(r.path).exists())
+                roots << r;
         }
     return roots;
 }
@@ -62,7 +80,7 @@ QStringList searchRoots()
 
 Player::Player(QObject *parent)
     : QObject(parent), m_media(new MediaPlayer(this)),
-      m_system(new NowPlayingConnection("podberry", this)), m_scanning(false), m_playing(false),
+      m_system(new NowPlayingConnection("podberry", this)), m_section(0), m_scanning(false), m_playing(false),
       m_prepared(false), m_opening(false), m_viaLink(false), m_pos(0), m_dur(0), m_resume(0), m_resumeTries(0)
 {
     connect(m_media, SIGNAL(positionChanged(unsigned int)), SLOT(onPosition(unsigned int)));
@@ -85,10 +103,13 @@ Player::Player(QObject *parent)
 
     connect(QCoreApplication::instance(), SIGNAL(aboutToQuit()), SLOT(save()));
 
-    QDir().mkpath(kLogDir);
-    if (QFileInfo(QString(kLogDir) + "/log.txt").size() > 200 * 1024)
-        QFile::remove(QString(kLogDir) + "/log.txt");
-    log("--- PodBerry 0.1.2 started");
+    QDir().mkpath(kDataDir);
+    QDir().mkpath(QString(kDataDir) + "/Audiobooks");
+    QDir().mkpath(QString(kDataDir) + "/Podcasts");
+    m_section = qBound(int(Audiobooks), QSettings().value("section").toInt(), int(Music));
+    if (QFileInfo(QString(kDataDir) + "/log.txt").size() > 200 * 1024)
+        QFile::remove(QString(kDataDir) + "/log.txt");
+    log("--- PodBerry 0.1.3 started");
 
     const QString last = QSettings().value("lastPath").toString();
     if (!last.isEmpty() && QFile::exists(last))
@@ -107,6 +128,24 @@ QString Player::folderName() const { return QFileInfo(m_path).dir().dirName(); }
 QString Player::positionText() const { return timeText(m_pos); }
 QString Player::durationText() const { return m_dur ? timeText(m_dur) : QString(); }
 
+QVariantList Player::folders() const
+{
+    QVariantList out;
+    for (int i = 0; i < m_allFolders.size(); ++i)
+        if (m_allFolders.at(i).toMap().value("section").toInt() == m_section)
+            out << m_allFolders.at(i);
+    return out;
+}
+
+void Player::setSection(int section)
+{
+    if (section < Audiobooks || section > Music || section == m_section)
+        return;
+    m_section = section;
+    QSettings().setValue("section", section);
+    Q_EMIT foldersChanged();
+}
+
 void Player::rescan()
 {
     if (m_scanning)
@@ -118,25 +157,29 @@ void Player::rescan()
 
 void Player::scan()
 {
-    QMap<QString, int> counts;
-    const QStringList roots = searchRoots();
+    QMap<QString, int> counts, sections;
+    const QList<Root> roots = searchRoots();
     for (int i = 0; i < roots.size(); ++i) {
-        QDirIterator it(roots.at(i), QDir::Files | QDir::Readable, QDirIterator::Subdirectories);
+        QDirIterator it(roots.at(i).path, QDir::Files | QDir::Readable, QDirIterator::Subdirectories);
         while (it.hasNext()) {
             it.next();
-            if (isAudioFile(utf8(it.fileName())))
-                ++counts[it.fileInfo().absolutePath()];
+            if (isAudioFile(utf8(it.fileName()))) {
+                const QString dir = it.fileInfo().absolutePath();
+                ++counts[dir];
+                sections[dir] = roots.at(i).section;
+            }
         }
     }
     QStringList dirs = counts.keys();
     qSort(dirs.begin(), dirs.end(), pathLess);
-    m_folders.clear();
+    m_allFolders.clear();
     for (int i = 0; i < dirs.size(); ++i) {
         QVariantMap m;
         m["path"] = dirs.at(i);
         m["title"] = QDir(dirs.at(i)).dirName();
         m["description"] = tr("%n file(s)", "", counts.value(dirs.at(i)));
-        m_folders << m;
+        m["section"] = sections.value(dirs.at(i));
+        m_allFolders << m;
     }
     m_scanning = false;
     Q_EMIT foldersChanged();
@@ -383,7 +426,7 @@ void Player::log(const QString &text)
     m_log.prepend(line);
     while (m_log.size() > kLogLines)
         m_log.removeLast();
-    QFile f(QString(kLogDir) + "/log.txt");
+    QFile f(QString(kDataDir) + "/log.txt");
     if (f.open(QIODevice::Append | QIODevice::Text))
         f.write(line.toUtf8() + "\n");
     Q_EMIT logChanged();

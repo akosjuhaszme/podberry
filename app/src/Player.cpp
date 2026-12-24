@@ -10,6 +10,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QMap>
+#include <QRegExp>
 #include <QSettings>
 #include <QTimer>
 #include <QUrl>
@@ -119,7 +120,7 @@ Player::Player(QObject *parent)
     m_section = qBound(int(Audiobooks), QSettings().value("section").toInt(), int(Music));
     if (QFileInfo(QString(kDataDir) + "/log.txt").size() > 200 * 1024)
         QFile::remove(QString(kDataDir) + "/log.txt");
-    log("--- PodBerry 0.2.2 started");
+    log("--- PodBerry 0.2.3 started");
 
     const QString last = QSettings().value("lastPath").toString();
     if (!last.isEmpty() && QFile::exists(last))
@@ -178,7 +179,14 @@ QString Player::continuePath() const
     return QFile::exists(path) ? path : QString();
 }
 
-QString Player::continueTitle() const { return QFileInfo(continuePath()).completeBaseName(); }
+QString Player::continueTitle() const
+{
+    const QString name = QFileInfo(continuePath()).completeBaseName();
+    // Downloaded episodes are saved as "2026-12-15 Title"; the date would take the place of the title.
+    if (m_section == Podcasts && QRegExp("\\d{4}-\\d{2}-\\d{2} .*\\S.*").exactMatch(name))
+        return name.mid(11).trimmed();
+    return name;
+}
 
 void Player::rescan()
 {

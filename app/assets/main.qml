@@ -90,12 +90,15 @@ NavigationPane {
             }
             Container {
                 visible: _player.continuePath != ""
+                horizontalAlignment: HorizontalAlignment.Fill
                 leftPadding: ui.du(2)
                 rightPadding: ui.du(2)
                 topPadding: ui.du(2)
                 bottomPadding: ui.du(1)
                 Label {
                     text: _player.continueTitle
+                    multiline: true
+                    autoSize.maxLineCount: 2
                     textStyle.base: SystemDefaults.TextStyles.TitleText
                 }
                 Button {

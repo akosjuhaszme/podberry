@@ -90,17 +90,30 @@ NavigationPane {
             }
             Container {
                 visible: _player.continuePath != ""
+                horizontalAlignment: HorizontalAlignment.Fill
                 leftPadding: ui.du(2)
                 rightPadding: ui.du(2)
                 topPadding: ui.du(2)
                 bottomPadding: ui.du(1)
+                ImageView {
+                    visible: _player.continueCover != ""
+                    imageSource: _player.continueCover
+                    scalingMethod: ScalingMethod.AspectFit
+                    preferredWidth: ui.du(28)
+                    preferredHeight: ui.du(28)
+                    horizontalAlignment: HorizontalAlignment.Center
+                }
                 Label {
                     text: _player.continueTitle
+                    multiline: true
+                    autoSize.maxLineCount: 2
+                    horizontalAlignment: HorizontalAlignment.Fill
                     textStyle.base: SystemDefaults.TextStyles.TitleText
+                    textStyle.textAlign: TextAlign.Center
                 }
                 Button {
                     text: _player.playing && _player.currentPath == _player.continuePath ? qsTr("Now playing") : qsTr("Continue listening")
-                    horizontalAlignment: HorizontalAlignment.Fill
+                    horizontalAlignment: HorizontalAlignment.Center
                     onClicked: {
                         _player.open(_player.continuePath);
                         nav.push(playerPageDefinition.createObject());

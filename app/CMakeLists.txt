@@ -23,7 +23,7 @@ target_include_directories(mbedtls_bundled PUBLIC "${MBEDTLS_DIR}/include" PRIVA
 
 qt4_wrap_cpp(MOC_SOURCES src/Player.h src/Podcasts.h src/NetWorker.h)
 add_executable(podberry src/main.cpp src/Player.cpp src/PlayUtil.cpp src/Podcasts.cpp src/NetWorker.cpp
-    src/Feed.cpp src/Http.cpp src/HttpUtil.cpp ${MOC_SOURCES})
+    src/Feed.cpp src/Cover.cpp src/Http.cpp src/HttpUtil.cpp ${MOC_SOURCES})
 target_include_directories(podberry PRIVATE src)
 target_link_libraries(podberry PRIVATE
     bbcascades bbmultimedia bbsystem bbdata bb QtDeclarative QtScript QtSvg QtSql QtXmlPatterns QtGui QtNetwork mbedtls_bundled socket QtCore)

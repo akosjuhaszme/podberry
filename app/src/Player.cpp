@@ -11,8 +11,8 @@
 #include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
-#include <QImage>
-#include <QImageReader>
+#include <QtGui/QImage>
+#include <QtGui/QImageReader>
 #include <QMap>
 #include <QRegExp>
 #include <QSettings>

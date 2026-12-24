@@ -29,9 +29,9 @@ int main()
     CHECK(formatTime(36000000) == "10:00:00");
 
     CHECK(resumePosition(0) == 0);
-    CHECK(resumePosition(4999) == 0);
-    CHECK(resumePosition(5000) == 2000);
-    CHECK(resumePosition(60000) == 57000);
+    CHECK(resumePosition(30000) == 0);
+    CHECK(resumePosition(30001) == 1);
+    CHECK(resumePosition(60000) == 30000);
 
     if (!failures)
         printf("all tests passed\n");

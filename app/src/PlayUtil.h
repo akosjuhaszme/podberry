@@ -14,8 +14,8 @@ bool isAudioFile(const std::string &name);
 // 65000 -> "1:05", 3661000 -> "1:01:01"
 std::string formatTime(unsigned ms);
 
-// Where to continue: a few seconds before the saved position, or the start
-// when the file was hardly begun.
+// Where to continue: 30 seconds before the saved position, to pick up the
+// thread again, but not before the start.
 unsigned resumePosition(unsigned savedMs);
 
 #endif

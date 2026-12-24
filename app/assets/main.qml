@@ -14,6 +14,14 @@ NavigationPane {
             source: "asset:///PlayerPage.qml"
         },
         ComponentDefinition {
+            id: showPageDefinition
+            source: "asset:///ShowPage.qml"
+        },
+        ComponentDefinition {
+            id: findPageDefinition
+            source: "asset:///FindPage.qml"
+        },
+        ComponentDefinition {
             id: logPageDefinition
             source: "asset:///LogPage.qml"
         },
@@ -33,10 +41,22 @@ NavigationPane {
 
     Page {
         id: libraryPage
+        property int itemCount: 0
         titleBar: TitleBar {
             title: "PodBerry"
         }
         actions: [
+            ActionItem {
+                title: qsTr("Find podcasts")
+                imageSource: "asset:///images/ic_search_white.png"
+                ActionBar.placement: ActionBarPlacement.OnBar
+                onTriggered: nav.push(findPageDefinition.createObject())
+            },
+            ActionItem {
+                title: qsTr("Check for new episodes")
+                ActionBar.placement: ActionBarPlacement.InOverflow
+                onTriggered: _podcasts.refreshAll()
+            },
             ActionItem {
                 title: qsTr("Rescan")
                 ActionBar.placement: ActionBarPlacement.InOverflow
@@ -89,16 +109,26 @@ NavigationPane {
                 }
             }
             ActivityIndicator {
-                running: _player.scanning
-                visible: _player.scanning
+                running: _player.scanning || _podcasts.busy
+                visible: _player.scanning || _podcasts.busy
                 horizontalAlignment: HorizontalAlignment.Center
             }
             Label {
-                visible: !_player.scanning && _player.folders.length == 0
+                visible: !_player.scanning && libraryPage.itemCount == 0
                 multiline: true
                 text: _player.section == 0 ? qsTr("No audiobooks yet. Copy them to documents/PodBerry/Audiobooks on the phone, one folder for each book, then choose Rescan.")
-                    : _player.section == 1 ? qsTr("No podcasts yet. Copy them to documents/PodBerry/Podcasts on the phone, then choose Rescan.")
+                    : _player.section == 1 ? qsTr("No podcasts yet. Tap Find podcasts to subscribe to one, or copy files to documents/PodBerry/Podcasts on the phone and choose Rescan.")
                     : qsTr("No audio files in the music and downloads folders.")
+            }
+            Label {
+                visible: _player.section == 1 && _podcasts.status != ""
+                text: _podcasts.status
+                multiline: true
+            }
+            Label {
+                visible: _podcasts.downloading
+                text: _podcasts.downloadText
+                textStyle.base: SystemDefaults.TextStyles.SubtitleText
             }
             ListView {
                 dataModel: ArrayDataModel {
@@ -115,6 +145,10 @@ NavigationPane {
                 ]
                 onTriggered: {
                     var item = folderModel.data(indexPath);
+                    if (item.feed) {
+                        nav.openShow(item.feed, item.title);
+                        return;
+                    }
                     var page = folderPageDefinition.createObject();
                     page.folderTitle = item.title;
                     page.folder = item.path;
@@ -127,15 +161,38 @@ NavigationPane {
 
     function fillFolders() {
         folderModel.clear();
+        var shows = _player.section == 1 ? _podcasts.shows : [];
+        var showFolders = {};
+        for (var j = 0; j < shows.length; ++j) {
+            folderModel.append(shows[j]);
+            showFolders[shows[j].folder] = true;
+        }
+        // Folders of subscriptions are opened through the show itself.
         var list = _player.folders;
         for (var i = 0; i < list.length; ++i)
-            folderModel.append(list[i]);
+            if (!showFolders[list[i].path])
+                folderModel.append(list[i]);
+        libraryPage.itemCount = folderModel.size();
+    }
+
+    function openShow(feed, title) {
+        var page = showPageDefinition.createObject();
+        page.feed = feed;
+        page.showTitle = title;
+        var shows = _podcasts.shows;
+        for (var i = 0; i < shows.length; ++i)
+            if (shows[i].feed == feed)
+                page.showTitle = shows[i].title;
+        page.fill();
+        nav.push(page);
+        _podcasts.markSeen(feed);
     }
 
     onPopTransitionEnded: page.destroy()
 
     onCreationCompleted: {
         _player.foldersChanged.connect(nav.fillFolders);
+        _podcasts.showsChanged.connect(nav.fillFolders);
         nav.fillFolders();
         sectionControl.selectedIndex = _player.section;
         sectionControl.ready = true;

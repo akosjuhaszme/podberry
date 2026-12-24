@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
+#include "Http.h"
 #include "Player.h"
+#include "Podcasts.h"
 
 #include <QTextCodec>
 #include <bb/cascades/AbstractPane>
@@ -16,9 +18,14 @@ Q_DECL_EXPORT int main(int argc, char **argv)
     Application app(argc, argv);
     QCoreApplication::setOrganizationName("PodBerry");
     QCoreApplication::setApplicationName("PodBerry");
+    httpGlobalInit();
     Player player;
+    Podcasts podcasts;
+    QObject::connect(&podcasts, SIGNAL(filesChanged()), &player, SLOT(rescan()));
+    QObject::connect(&podcasts, SIGNAL(logLine(QString)), &player, SLOT(log(QString)));
     QmlDocument *qml = QmlDocument::create("asset:///main.qml").parent(&app);
     qml->setContextProperty("_player", &player);
+    qml->setContextProperty("_podcasts", &podcasts);
     AbstractPane *root = qml->createRootObject<AbstractPane>();
     Application::instance()->setScene(root);
     return Application::exec();

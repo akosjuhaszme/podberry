@@ -5,6 +5,7 @@
 #define PLAYER_H
 
 #include <QDateTime>
+#include <QHash>
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -24,6 +25,9 @@ class Player : public QObject
     // The file played last in the chosen section, "" if there is none.
     Q_PROPERTY(QString continuePath READ continuePath NOTIFY continueChanged)
     Q_PROPERTY(QString continueTitle READ continueTitle NOTIFY continueChanged)
+    // Address of the picture stored in the file or next to it, empty if there is none.
+    Q_PROPERTY(QString continueCover READ continueCover NOTIFY continueChanged)
+    Q_PROPERTY(QString cover READ cover NOTIFY currentChanged)
     Q_PROPERTY(QString currentPath READ currentPath NOTIFY currentChanged)
     Q_PROPERTY(bool scanning READ scanning NOTIFY foldersChanged)
     Q_PROPERTY(bool hasCurrent READ hasCurrent NOTIFY currentChanged)
@@ -49,6 +53,8 @@ public:
     void setSection(int section);
     QString continuePath() const;
     QString continueTitle() const;
+    QString continueCover() { return coverOf(continuePath()); }
+    QString cover() { return coverOf(m_path); }
     QString currentPath() const { return m_path; }
     bool scanning() const { return m_scanning; }
     bool hasCurrent() const { return !m_path.isEmpty(); }
@@ -123,6 +129,7 @@ private:
     void setPlaying(bool on);
     void updateSystemInfo();
     QStringList paths(const QString &folder) const;
+    QString coverOf(const QString &path);
     static QString key(const QString &path);
 
     bb::multimedia::MediaPlayer *m_media;
@@ -148,6 +155,7 @@ private:
     int m_sleepChoice;
     QDateTime m_sleepAt;  // for a choice in minutes
     int m_speed;          // percent
+    QHash<QString, QString> m_covers; // by path, also the files without one
 };
 
 #endif

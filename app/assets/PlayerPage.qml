@@ -45,11 +45,21 @@ Page {
     Container {
         leftPadding: ui.du(3)
         rightPadding: ui.du(3)
-        topPadding: ui.du(5)
+        topPadding: ui.du(3)
+        ImageView {
+            visible: _player.cover != ""
+            imageSource: _player.cover
+            scalingMethod: ScalingMethod.AspectFit
+            preferredWidth: ui.du(26)
+            preferredHeight: ui.du(26)
+            horizontalAlignment: HorizontalAlignment.Center
+        }
         Label {
             text: _player.title
             multiline: true
+            horizontalAlignment: HorizontalAlignment.Fill
             textStyle.base: SystemDefaults.TextStyles.BigText
+            textStyle.textAlign: TextAlign.Center
         }
         Label {
             text: _player.status

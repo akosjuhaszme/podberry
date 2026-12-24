@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 #include "Player.h"
+#include "Cover.h"
 #include "PlayUtil.h"
 
+#include <QBuffer>
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -9,6 +11,8 @@
 #include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
+#include <QImage>
+#include <QImageReader>
 #include <QMap>
 #include <QRegExp>
 #include <QSettings>
@@ -27,6 +31,7 @@ const int kMaxResumeTries = 5;
 const int kRetrySeekMs = 6000;   // long files can take a while to seek
 const int kConfirmSeekMs = 1500; // younger position reports may only echo the request
 const int kLogLines = 200;
+const int kCoverSize = 500; // pixels
 const char kDataDir[] = "/accounts/1000/shared/documents/PodBerry";
 
 std::string utf8(const QString &s)
@@ -84,6 +89,41 @@ int sectionOf(const QString &path)
         if (path.startsWith(roots.at(i).path + "/"))
             return roots.at(i).section;
     return Music;
+}
+
+// A picture next to the audio files, the usual way for books made of many files.
+QByteArray folderCover(const QDir &dir)
+{
+    const QFileInfoList all = dir.entryInfoList(QDir::Files | QDir::Readable);
+    for (int i = 0; i < all.size(); ++i) {
+        const QString base = all.at(i).completeBaseName().toLower();
+        const QString type = all.at(i).suffix().toLower();
+        if ((base != "cover" && base != "folder") || (type != "jpg" && type != "jpeg" && type != "png")
+            || all.at(i).size() > 12 * 1024 * 1024)
+            continue;
+        QFile f(all.at(i).absoluteFilePath());
+        if (f.open(QIODevice::ReadOnly))
+            return f.readAll();
+    }
+    return QByteArray();
+}
+
+// Covers can be 3000 pixels wide; a small copy saves memory.
+bool saveSmall(QByteArray picture, const QString &file)
+{
+    QBuffer buffer(&picture);
+    buffer.open(QIODevice::ReadOnly);
+    QImageReader reader(&buffer);
+    QSize size = reader.size();
+    if (size.width() > kCoverSize || size.height() > kCoverSize) {
+        size.scale(kCoverSize, kCoverSize, Qt::KeepAspectRatio);
+        reader.setScaledSize(size);
+    }
+    const QImage image = reader.read();
+    if (!image.isNull() && image.save(file, "JPG", 90))
+        return true;
+    QFile f(file); // the page may still be able to show it
+    return f.open(QIODevice::WriteOnly) && f.write(picture) == picture.size();
 }
 
 } // namespace
@@ -188,6 +228,30 @@ QString Player::continueTitle() const
     return name;
 }
 
+QString Player::coverOf(const QString &path)
+{
+    if (path.isEmpty())
+        return QString();
+    if (m_covers.contains(path))
+        return m_covers.value(path);
+    QString url;
+    QByteArray picture = embeddedCover(path);
+    if (picture.isEmpty())
+        picture = folderCover(QFileInfo(path).dir());
+    if (!picture.isEmpty()) {
+        // Named after the picture itself, so the files of one book share it.
+        const QString dir = QDir::homePath() + "/covers";
+        const QString file = dir + "/" + QString::fromLatin1(
+            QCryptographicHash::hash(picture, QCryptographicHash::Md5).toHex()) + ".jpg";
+        QDir().mkpath(dir);
+        if (QFile::exists(file) || saveSmall(picture, file))
+            url = QUrl::fromLocalFile(file).toString();
+        log(QString("cover: %1 KB, %2").arg(picture.size() / 1024).arg(url.isEmpty() ? "not saved" : "ok"));
+    }
+    m_covers.insert(path, url);
+    return url;
+}
+
 void Player::rescan()
 {
     if (m_scanning)
@@ -224,6 +288,7 @@ void Player::scan()
         m_allFolders << m;
     }
     m_scanning = false;
+    m_covers.clear(); // a picture may have been added
     Q_EMIT foldersChanged();
     Q_EMIT continueChanged(); // files may be gone
 }

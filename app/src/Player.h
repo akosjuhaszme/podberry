@@ -18,6 +18,8 @@ class Player : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(QVariantList folders READ folders NOTIFY foldersChanged)
+    // 0 audiobooks, 1 podcasts, 2 music and downloads; folders lists only this one.
+    Q_PROPERTY(int section READ section WRITE setSection NOTIFY foldersChanged)
     Q_PROPERTY(bool scanning READ scanning NOTIFY foldersChanged)
     Q_PROPERTY(bool hasCurrent READ hasCurrent NOTIFY currentChanged)
     Q_PROPERTY(QString title READ title NOTIFY currentChanged)
@@ -33,7 +35,9 @@ class Player : public QObject
 public:
     explicit Player(QObject *parent = 0);
 
-    QVariantList folders() const { return m_folders; }
+    QVariantList folders() const;
+    int section() const { return m_section; }
+    void setSection(int section);
     bool scanning() const { return m_scanning; }
     bool hasCurrent() const { return !m_path.isEmpty(); }
     QString title() const;
@@ -99,9 +103,11 @@ private:
 
     bb::multimedia::MediaPlayer *m_media;
     bb::multimedia::NowPlayingConnection *m_system;
-    QVariantList m_folders;
+    QVariantList m_allFolders;
+    int m_section;
     bool m_scanning;
     QString m_path;       // current file
+    QString m_key;        // its settings key
     QString m_status;
     bool m_playing;       // what the user wants to hear, not the engine's state
     bool m_prepared;      // the engine has the current file open

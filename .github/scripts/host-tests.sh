@@ -10,6 +10,8 @@ g++ -std=c++98 $flags tests/test_util.cpp app/src/PlayUtil.cpp -o "$out/util"
 "$out/util"
 g++ -std=c++98 $flags -Wno-long-long tests/test_http.cpp app/src/HttpUtil.cpp -o "$out/http"
 "$out/http"
+g++ -std=c++98 $flags tests/test_connect.cpp app/src/SocketConnect.cpp -o "$out/connect"
+"$out/connect"
 if pkg-config --exists Qt5Core 2>/dev/null; then
   g++ -std=c++11 $flags -Wno-deprecated-declarations -fPIC tests/test_feed.cpp app/src/Feed.cpp \
     app/src/HttpUtil.cpp app/src/PlayUtil.cpp $(pkg-config --cflags --libs Qt5Core) -o "$out/feed"

@@ -69,6 +69,28 @@ QVariantMap readItem(QXmlStreamReader *x)
     return e;
 }
 
+// The oldest episode keeps the plain name, so its download is still found when more
+// episodes with that title appear.
+void nameFiles(QVariantList *episodes)
+{
+    QStringList used;
+    for (int i = episodes->size() - 1; i >= 0; --i) {
+        QVariantMap e = episodes->at(i).toMap();
+        const QString plainName = episodeFileName(e);
+        QString name = plainName;
+        const int dot = plainName.lastIndexOf('.');
+        const uint date = e.value("date").toUInt();
+        if (used.contains(name.toLower()) && date)
+            name = plainName.left(dot) + QDateTime::fromTime_t(date).toUTC().toString(" hhmm") + plainName.mid(dot);
+        const QString base = name;
+        for (int n = 2; used.contains(name.toLower()); ++n)
+            name = base.left(base.lastIndexOf('.')) + " " + QString::number(n) + plainName.mid(dot);
+        used << name.toLower();
+        e["file"] = name;
+        episodes->replace(i, e);
+    }
+}
+
 } // namespace
 
 Feed parseFeed(const QByteArray &xml)
@@ -105,12 +127,14 @@ Feed parseFeed(const QByteArray &xml)
             }
         }
     }
+    f.complete = !x.hasError();
     // Keep what was readable before a mistake in the feed.
     if (x.hasError() && f.episodes.isEmpty())
         f.error = QString("The feed is not readable: ") + x.errorString();
     qStableSort(f.episodes.begin(), f.episodes.end(), newerFirst);
     while (f.episodes.size() > kMaxEpisodes)
         f.episodes.removeLast();
+    nameFiles(&f.episodes);
     return f;
 }
 

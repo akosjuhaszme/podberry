@@ -61,6 +61,7 @@ Q_SIGNALS:
     void showAdded(const QString &feed);
     void logLine(const QString &text);
     void startJob(const QVariantMap &job);
+    void startDownload(const QVariantMap &job);
 
 private Q_SLOTS:
     void onProgress(int doneKb, int totalKb);
@@ -86,12 +87,13 @@ private:
     void saveEpisodes(const Show &show) const;
     static QString episodesFile(const QString &feed);
 
-    QThread m_thread;
-    NetWorker *m_worker;
+    // Searches and feeds do not have to wait for a long download: each has its own thread.
+    QThread m_thread, m_downloadThread;
+    NetWorker *m_worker, *m_downloader;
     QList<Show> m_shows;
     QVariantList m_results;
-    QList<QVariantMap> m_queue;
-    QVariantMap m_active;
+    QList<QVariantMap> m_queue, m_downloads; // waiting
+    QVariantMap m_active, m_download;        // running, empty if none
     QString m_status;
     int m_doneKb, m_totalKb;
 };

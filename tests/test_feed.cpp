@@ -26,6 +26,7 @@ int main()
     Feed f = parseFeed(xml);
     CHECK(f.error.isEmpty());
     CHECK(f.title == QString::fromUtf8("M\xc3\xbasor & t\xc3\xa1rsai"));
+    CHECK(f.complete);
     CHECK(f.author == "Some One");
     CHECK(f.episodes.size() == 2);
     const QVariantMap a = f.episodes.value(0).toMap(), b = f.episodes.value(1).toMap();
@@ -39,6 +40,21 @@ int main()
     // Broken after the first episode: keep what was readable.
     f = parseFeed(xml.left(xml.indexOf("<item><title>New")) + "<item><title>x</oops>");
     CHECK(f.error.isEmpty() && f.episodes.size() == 1);
+    CHECK(!f.complete);
+
+    // Several episodes with one title on one day: every one gets a file of its own.
+    QByteArray news = "<rss><channel><title>News</title>";
+    static const char *const hours[] = { "18", "12", "12", "06" };
+    for (int i = 0; i < 4; ++i)
+        news += QByteArray("<item><title>News</title><pubDate>Thu, 24 Dec 2026 ") + hours[i]
+                + ":00:00 GMT</pubDate><enclosure url=\"http://a.example/" + char('a' + i) + ".mp3\"/></item>";
+    f = parseFeed(news + "</channel></rss>");
+    CHECK(f.complete && f.episodes.size() == 4);
+    CHECK(f.episodes.value(0).toMap().value("file") == "2026-12-24 News 1800.mp3");
+    CHECK(f.episodes.value(1).toMap().value("file") == "2026-12-24 News 1200 2.mp3");
+    CHECK(f.episodes.value(2).toMap().value("file") == "2026-12-24 News 1200.mp3");
+    CHECK(f.episodes.value(3).toMap().value("file") == "2026-12-24 News.mp3");
+
     CHECK(!parseFeed("<html><body>Hi</body></html>").error.isEmpty());
     CHECK(!parseFeed("").error.isEmpty());
 

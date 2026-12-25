@@ -2,8 +2,8 @@
 <qnx xmlns="http://www.qnx.com/schemas/application/1.0">
     <id>com.github.akosjuhaszme.podberry</id>
     <name>PodBerry</name>
-    <versionNumber>0.2.5</versionNumber>
-    <buildId>2</buildId>
+    <versionNumber>0.3.0</versionNumber>
+    <buildId>1</buildId>
     <description>Podcast and audiobook player: subscribe to podcasts, download episodes or play your own files. Remembers your place in every file. Alpha version. Requires a rooted phone with Development Mode.</description>
     <author>akosjuhaszme</author>
     <initialWindow>

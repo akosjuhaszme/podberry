@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "Http.h"
 #include "HttpUtil.h"
+#include "SocketConnect.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -36,11 +37,16 @@ std::string verifyErr(unsigned flags)
     return "certificate: " + s;
 }
 
+const int kConnectMs = 20000;
+const int kSliceMs = 1000; // waiting is cut into pieces, so that it can be stopped
+
+bool sinkStopped(void *sink) { return static_cast<HttpSink *>(sink)->stopped(); }
+
 // One connection, with or without TLS.
 class Connection
 {
 public:
-    explicit Connection(int timeoutMs) : m_tls(false), m_timeout(timeoutMs)
+    Connection(int timeoutMs, HttpSink *sink) : m_tls(false), m_timeout(timeoutMs), m_quiet(0), m_sink(sink)
     {
         mbedtls_net_init(&m_net);
         mbedtls_ssl_init(&m_ssl);
@@ -64,11 +70,13 @@ public:
     // Returns an error text, empty on success.
     std::string open(const Url &url, const std::string &caFile)
     {
-        int ret = mbedtls_net_connect(&m_net, url.host.c_str(), url.port.c_str(), MBEDTLS_NET_PROTO_TCP);
-        if (ret != 0)
-            return mbedErr("connect", ret);
+        SocketConnect::Error error = SocketConnect::Ok;
+        m_net.fd = SocketConnect::open(url.host.c_str(), url.port.c_str(), kConnectMs, sinkStopped, m_sink, &error);
+        if (m_net.fd < 0)
+            return SocketConnect::errorText(error);
         if (!url.tls)
             return std::string();
+        int ret;
         static const char pers[] = "podberry";
         ret = mbedtls_ctr_drbg_seed(&m_drbg, mbedtls_entropy_func, &m_entropy,
                                     (const unsigned char *)pers, sizeof pers - 1);
@@ -84,15 +92,16 @@ public:
         mbedtls_ssl_conf_authmode(&m_conf, MBEDTLS_SSL_VERIFY_REQUIRED);
         mbedtls_ssl_conf_ca_chain(&m_conf, &m_ca, 0);
         mbedtls_ssl_conf_rng(&m_conf, mbedtls_ctr_drbg_random, &m_drbg);
-        mbedtls_ssl_conf_read_timeout(&m_conf, (uint32_t)m_timeout);
+        mbedtls_ssl_conf_read_timeout(&m_conf, (uint32_t)kSliceMs);
         ret = mbedtls_ssl_setup(&m_ssl, &m_conf);
         if (ret == 0)
             ret = mbedtls_ssl_set_hostname(&m_ssl, url.host.c_str()); // SNI + name check
         if (ret != 0)
             return mbedErr("setup", ret);
         mbedtls_ssl_set_bio(&m_ssl, &m_net, mbedtls_net_send, 0, mbedtls_net_recv_timeout);
+        m_quiet = 0;
         while ((ret = mbedtls_ssl_handshake(&m_ssl)) != 0) {
-            if (ret == MBEDTLS_ERR_SSL_WANT_READ || ret == MBEDTLS_ERR_SSL_WANT_WRITE)
+            if (ret == MBEDTLS_ERR_SSL_WANT_READ || ret == MBEDTLS_ERR_SSL_WANT_WRITE || waitMore(ret))
                 continue;
             const unsigned flags = mbedtls_ssl_get_verify_result(&m_ssl);
             return ret == MBEDTLS_ERR_X509_CERT_VERIFY_FAILED && flags ? verifyErr(flags)
@@ -121,11 +130,12 @@ public:
     // > 0: bytes read, 0: the server closed the connection, < 0: error
     int read(unsigned char *buf, size_t len)
     {
+        m_quiet = 0;
         for (;;) {
             const int ret = m_tls ? mbedtls_ssl_read(&m_ssl, buf, len)
-                                  : mbedtls_net_recv_timeout(&m_net, buf, len, (uint32_t)m_timeout);
+                                  : mbedtls_net_recv_timeout(&m_net, buf, len, (uint32_t)kSliceMs);
             if (ret == MBEDTLS_ERR_SSL_WANT_READ || ret == MBEDTLS_ERR_SSL_WANT_WRITE
-                || ret == MBEDTLS_ERR_SSL_RECEIVED_NEW_SESSION_TICKET)
+                || ret == MBEDTLS_ERR_SSL_RECEIVED_NEW_SESSION_TICKET || waitMore(ret))
                 continue;
             return ret == MBEDTLS_ERR_SSL_PEER_CLOSE_NOTIFY ? 0 : ret;
         }
@@ -135,8 +145,19 @@ private:
     Connection(const Connection &);
     Connection &operator=(const Connection &);
 
+    // After a slice without data: is it worth waiting for another one?
+    bool waitMore(int ret)
+    {
+        if (ret != MBEDTLS_ERR_SSL_TIMEOUT || m_sink->stopped())
+            return false;
+        m_quiet += kSliceMs;
+        return m_quiet < m_timeout;
+    }
+
     bool m_tls;
     int m_timeout;
+    int m_quiet; // milliseconds without data
+    HttpSink *m_sink;
     mbedtls_net_context m_net;
     mbedtls_ssl_context m_ssl;
     mbedtls_ssl_config m_conf;
@@ -152,7 +173,7 @@ void getOnce(const Url &url, const std::vector<std::string> &extra, const std::s
 {
     r->status = 0;
     r->headers.clear();
-    Connection c(timeoutMs);
+    Connection c(timeoutMs, sink);
     r->error = c.open(url, caFile);
     if (!r->error.empty())
         return;

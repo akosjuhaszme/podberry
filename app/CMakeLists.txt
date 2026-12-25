@@ -19,11 +19,13 @@ if(NOT EXISTS "${MBEDTLS_DIR}/library/ssl_tls.c")
 endif()
 file(GLOB MBEDTLS_SOURCES "${MBEDTLS_DIR}/library/*.c")
 add_library(mbedtls_bundled STATIC ${MBEDTLS_SOURCES})
+# Feeds and downloads run in two threads: Mbed TLS then needs its own locks.
+target_compile_definitions(mbedtls_bundled PUBLIC MBEDTLS_THREADING_C MBEDTLS_THREADING_PTHREAD)
 target_include_directories(mbedtls_bundled PUBLIC "${MBEDTLS_DIR}/include" PRIVATE "${MBEDTLS_DIR}/library")
 
 qt4_wrap_cpp(MOC_SOURCES src/Player.h src/Podcasts.h src/NetWorker.h)
 add_executable(podberry src/main.cpp src/Player.cpp src/PlayUtil.cpp src/Podcasts.cpp src/NetWorker.cpp
-    src/Feed.cpp src/Cover.cpp src/Http.cpp src/HttpUtil.cpp ${MOC_SOURCES})
+    src/Feed.cpp src/Cover.cpp src/Http.cpp src/SocketConnect.cpp src/HttpUtil.cpp ${MOC_SOURCES})
 target_include_directories(podberry PRIVATE src)
 target_link_libraries(podberry PRIVATE
     bbcascades bbmultimedia bbsystem bbdata bb QtDeclarative QtScript QtSvg QtSql QtXmlPatterns QtGui QtNetwork mbedtls_bundled socket QtCore)

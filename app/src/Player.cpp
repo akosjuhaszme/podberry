@@ -171,7 +171,7 @@ Player::Player(QObject *parent)
     m_section = qBound(int(Audiobooks), QSettings().value("section").toInt(), int(Music));
     if (QFileInfo(QString(kDataDir) + "/log.txt").size() > 200 * 1024)
         QFile::remove(QString(kDataDir) + "/log.txt");
-    log("--- PodBerry 0.2.5 started");
+    log("--- PodBerry 0.3.0 started");
 
     const QString last = QSettings().value("lastPath").toString();
     if (!last.isEmpty() && QFile::exists(last))
@@ -369,10 +369,10 @@ void Player::load(const QString &path, bool start)
 
 void Player::open(const QString &path)
 {
-    if (path == m_path)
-        play();
-    else
+    if (path != m_path)
         load(path, true);
+    else if (!m_playing)
+        play();
 }
 
 void Player::togglePlay()
@@ -721,6 +721,7 @@ void Player::setFinished(const QString &path)
     if (path == m_path) {
         closeSource();
         setPlaying(false);
+        m_system->setMediaState(MediaState::Stopped);
         m_pos = 0;
         m_resume = 0;
         Q_EMIT positionChanged();

@@ -17,6 +17,8 @@ public:
     // length: size of the body that follows, -1 when unknown.
     virtual bool begin(int status, long long length, const std::string &headers) = 0;
     virtual bool data(const char *bytes, size_t len) = 0;
+    // Asked about once a second while waiting for the server: true gives up.
+    virtual bool stopped() { return false; }
 };
 
 struct HttpResult {
@@ -30,7 +32,9 @@ struct HttpResult {
 // Call once from the main thread before any request.
 bool httpGlobalInit();
 
-// GET with up to 10 redirects. Call it from one worker thread only.
+// GET with up to 10 redirects. May run in several threads at once: Mbed TLS is
+// built with its own locks (see CMakeLists.txt).
+// timeoutMs: how long the server may stay silent.
 // headers: full lines without CRLF. caFile: PEM file with the trusted roots.
 HttpResult httpGet(const std::string &url, const std::vector<std::string> &headers,
                    const std::string &caFile, int timeoutMs, HttpSink *sink);

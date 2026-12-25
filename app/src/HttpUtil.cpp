@@ -102,6 +102,36 @@ std::string resolveUrl(const std::string &base, const std::string &location)
     return parseUrl(full, &test) ? full : std::string();
 }
 
+std::string feedAddress(const std::string &input)
+{
+    const std::string text = trimmed(input);
+    const std::string low = lowered(text);
+    if (low.compare(0, 7, "http://") == 0 || low.compare(0, 8, "https://") == 0)
+        return text;
+    if (low.compare(0, 12, "feed:http://") == 0 || low.compare(0, 13, "feed:https://") == 0)
+        return text.substr(5);
+    static const char *const schemes[] = { "feed://", "itpc://", "pcast://" };
+    for (size_t i = 0; i < sizeof schemes / sizeof schemes[0]; ++i) {
+        const size_t n = strlen(schemes[i]);
+        if (low.compare(0, n, schemes[i]) == 0)
+            return "http://" + text.substr(n);
+    }
+    return std::string();
+}
+
+std::string applePodcastId(const std::string &url)
+{
+    Url u;
+    if (!parseUrl(url, &u) || (u.host != "podcasts.apple.com" && u.host != "itunes.apple.com"))
+        return std::string();
+    const std::string path = u.path.substr(0, u.path.find('?'));
+    const size_t at = path.rfind("/id");
+    if (at == std::string::npos)
+        return std::string();
+    const std::string id = path.substr(at + 3);
+    return id.find_first_not_of("0123456789") == std::string::npos ? id : std::string();
+}
+
 std::string percentEncode(const std::string &s)
 {
     std::string out;

@@ -13,8 +13,9 @@
 namespace {
 
 const char kCaFile[] = "app/native/assets/cacert.pem";
-const char kUserAgent[] = "User-Agent: PodBerry/0.2 (BlackBerry 10)";
+const char kUserAgent[] = "User-Agent: PodBerry/0.3 (BlackBerry 10)";
 const int kTimeoutMs = 30000;
+const int kMaxRestarts = 3; // each one downloads everything again
 const int kMaxTextBytes = 24 * 1024 * 1024;
 
 QString fromStd(const std::string &s) { return QString::fromUtf8(s.data(), int(s.size())); }
@@ -39,6 +40,7 @@ public:
         body.append(bytes, int(len));
         return !m_worker->stopRequested();
     }
+    bool stopped() { return m_worker->stopRequested(); }
     QByteArray body;
     bool tooLarge;
 
@@ -98,6 +100,8 @@ public:
         return !m_worker->stopRequested();
     }
 
+    bool stopped() { return m_worker->stopRequested(); }
+
     long long have, total;
     std::string etag;
     bool changed;
@@ -153,8 +157,10 @@ void NetWorker::fetchText(const QVariantMap &job, QVariantMap *result)
         (*result)["title"] = f.title;
         (*result)["author"] = f.author;
         (*result)["episodes"] = f.episodes;
-        (*result)["etag"] = fromStd(headerValue(r.headers, "etag"));
-        (*result)["modified"] = fromStd(headerValue(r.headers, "last-modified"));
+        if (f.complete) { // otherwise ask for the whole feed again next time
+            (*result)["etag"] = fromStd(headerValue(r.headers, "etag"));
+            (*result)["modified"] = fromStd(headerValue(r.headers, "last-modified"));
+        }
     }
 }
 
@@ -170,6 +176,7 @@ void NetWorker::fetchAudio(const QVariantMap &job, QVariantMap *result)
     }
     QString error;
     int failures = 0; // in a row, without any new data
+    int restarts = 0;
     for (;;) {
         const long long before = sink.have;
         sink.changed = false;
@@ -189,6 +196,8 @@ void NetWorker::fetchAudio(const QVariantMap &job, QVariantMap *result)
         if (sink.changed) {
             sink.have = 0; // start again from the beginning
             error = "The episode changed on the server.";
+            if (++restarts > kMaxRestarts)
+                break;
         } else if (r.error.empty()) {
             if (r.status != 200 && r.status != 206)
                 error = QString("HTTP %1").arg(r.status);

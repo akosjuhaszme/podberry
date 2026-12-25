@@ -44,6 +44,16 @@ int main()
     CHECK(resolveUrl("https://a.com/x", "") == "");
     CHECK(resolveUrl("https://a.com/x", "file:///etc/passwd") == "");
 
+    CHECK(feedAddress(" https://a.com/f ") == "https://a.com/f");
+    CHECK(feedAddress("feed://a.com/f") == "http://a.com/f");
+    CHECK(feedAddress("Feed:https://a.com/f") == "https://a.com/f");
+    CHECK(feedAddress("pcast://a.com/f") == "http://a.com/f");
+    CHECK(feedAddress("feed the birds") == "");
+    CHECK(applePodcastId("https://podcasts.apple.com/hu/podcast/some-idea/id1234?i=5") == "1234");
+    CHECK(applePodcastId("https://itunes.apple.com/podcast/id77") == "77");
+    CHECK(applePodcastId("https://podcasts.apple.com/hu/genre/ideas") == "");
+    CHECK(applePodcastId("https://example.com/id1234") == "");
+
     CHECK(percentEncode("h\xc3\xadr & more") == "h%C3%ADr%20%26%20more");
 
     const std::string h = "HTTP/1.1 200 OK\r\nContent-Length: 12\r\nETag:  \"a:b\" ";

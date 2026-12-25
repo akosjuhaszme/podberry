@@ -22,6 +22,13 @@ bool parseUrl(const std::string &text, Url *out);
 // The address a Location header points to, seen from the page at base. Empty = invalid.
 std::string resolveUrl(const std::string &base, const std::string &location);
 
+// Feed links also exist as feed://, itpc:// and pcast://. Returns the http(s) address,
+// "" when the text is not an address but something to search for.
+std::string feedAddress(const std::string &text);
+
+// "https://podcasts.apple.com/us/podcast/name/id123?i=4" -> "123", "" for other addresses.
+std::string applePodcastId(const std::string &url);
+
 // Encodes everything except letters, digits and -_.~ (for a query value).
 std::string percentEncode(const std::string &s);
 

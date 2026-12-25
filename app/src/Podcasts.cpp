@@ -39,14 +39,18 @@ void removeUnfinished()
 } // namespace
 
 Podcasts::Podcasts(QObject *parent)
-    : QObject(parent), m_worker(new NetWorker), m_doneKb(0), m_totalKb(0)
+    : QObject(parent), m_worker(new NetWorker), m_downloader(new NetWorker), m_doneKb(0), m_totalKb(0)
 {
     m_worker->moveToThread(&m_thread);
     connect(this, SIGNAL(startJob(QVariantMap)), m_worker, SLOT(run(QVariantMap)));
-    connect(m_worker, SIGNAL(progress(int, int)), SLOT(onProgress(int, int)));
     connect(m_worker, SIGNAL(done(QVariantMap, QVariantMap)), SLOT(onDone(QVariantMap, QVariantMap)));
+    m_downloader->moveToThread(&m_downloadThread);
+    connect(this, SIGNAL(startDownload(QVariantMap)), m_downloader, SLOT(run(QVariantMap)));
+    connect(m_downloader, SIGNAL(progress(int, int)), SLOT(onProgress(int, int)));
+    connect(m_downloader, SIGNAL(done(QVariantMap, QVariantMap)), SLOT(onDone(QVariantMap, QVariantMap)));
     removeUnfinished();
     m_thread.start();
+    m_downloadThread.start();
     load();
     const uint now = QDateTime::currentDateTime().toTime_t();
     if (!m_shows.isEmpty() && now - QSettings().value("podcasts/checked").toUInt() > kAutoRefreshSeconds)
@@ -55,15 +59,20 @@ Podcasts::Podcasts(QObject *parent)
 
 Podcasts::~Podcasts()
 {
-    m_queue.clear();
     m_worker->requestStop();
+    m_downloader->requestStop();
     m_thread.quit();
-    if (!m_thread.wait(2000)) { // waiting for a server that does not answer
-        m_thread.terminate();
-        m_thread.wait(500);
-        return; // the worker may still be in use: leave it to the end of the process
+    m_downloadThread.quit();
+    QThread *const threads[] = { &m_thread, &m_downloadThread };
+    NetWorker *const workers[] = { m_worker, m_downloader };
+    for (int i = 0; i < 2; ++i) {
+        if (threads[i]->wait(2000)) {
+            delete workers[i];
+            continue;
+        }
+        threads[i]->terminate(); // looking up a server name cannot be stopped
+        threads[i]->wait(500);   // the worker may still be in use: leave it to the end of the process
     }
-    delete m_worker;
 }
 
 int Podcasts::indexOf(const QString &feed) const
@@ -78,7 +87,8 @@ bool Podcasts::subscribed(const QString &feed) const { return indexOf(feed) >= 0
 
 QString Podcasts::episodePath(const Show &show, const QVariantMap &episode) const
 {
-    return QString(kPodcastDir) + "/" + show.folder + "/" + episodeFileName(episode);
+    return QString(kPodcastDir) + "/" + show.folder + "/" + (episode.contains("file") ? episode.value("file").toString()
+                                                                       : episodeFileName(episode)); // saved up to 0.2.5
 }
 
 QVariantList Podcasts::shows() const
@@ -106,9 +116,9 @@ QVariantList Podcasts::episodes(const QString &feed) const
     if (i < 0)
         return out;
     const Show &s = m_shows.at(i);
-    QStringList waiting(m_active.value("path").toString());
-    for (int j = 0; j < m_queue.size(); ++j)
-        waiting << m_queue.at(j).value("path").toString();
+    QStringList waiting(downloadingPath());
+    for (int j = 0; j < m_downloads.size(); ++j)
+        waiting << m_downloads.at(j).value("path").toString();
     QStringList listed;
     for (int j = 0; j < s.episodes.size(); ++j) {
         const QVariantMap e = s.episodes.at(j).toMap();
@@ -156,8 +166,10 @@ void Podcasts::search(const QString &input)
     const QString text = input.trimmed();
     if (text.isEmpty())
         return;
-    if (text.startsWith("http://", Qt::CaseInsensitive) || text.startsWith("https://", Qt::CaseInsensitive)) {
-        subscribe(text, QString());
+    const std::string address = feedAddress(text.toUtf8().constData());
+    const std::string appleId = applePodcastId(address);
+    if (!address.empty() && appleId.empty()) {
+        subscribe(QString::fromUtf8(address.c_str()), QString());
         return;
     }
     // Apple's podcast directory: free, no key. The country only affects the order and choice.
@@ -165,9 +177,15 @@ void Podcasts::search(const QString &input)
     const QString country = locale.section('_', 1, 1);
     QVariantMap job;
     job["kind"] = QString("search");
-    job["url"] = QString("https://itunes.apple.com/search?media=podcast&entity=podcast&limit=30&country=")
-                 + (country.size() == 2 ? country : QString("US")) + "&term="
-                 + QString::fromLatin1(percentEncode(text.toUtf8().constData()).c_str());
+    const QString where = "&country=" + (country.size() == 2 ? country : QString("US"));
+    if (appleId.empty())
+        job["url"] = "https://itunes.apple.com/search?media=podcast&entity=podcast&limit=30" + where + "&term="
+                     + QString::fromLatin1(percentEncode(text.toUtf8().constData()).c_str());
+    else // a link to a show in Apple's directory
+        job["url"] = "https://itunes.apple.com/lookup?entity=podcast&id=" + QString::fromLatin1(appleId.c_str()) + where;
+    for (int j = m_queue.size() - 1; j >= 0; --j) // only the last search counts
+        if (m_queue.at(j).value("kind").toString() == "search")
+            m_queue.removeAt(j);
     m_results.clear();
     Q_EMIT resultsChanged();
     setStatus(QString());
@@ -178,6 +196,7 @@ void Podcasts::showSearchResults(const QByteArray &json)
 {
     bb::data::JsonDataAccess access;
     const QVariantList list = access.loadFromBuffer(json).toMap().value("results").toList();
+    m_results.clear();
     for (int i = 0; i < list.size(); ++i) {
         const QVariantMap r = list.at(i).toMap();
         if (r.value("feedUrl").toString().isEmpty())
@@ -235,13 +254,14 @@ void Podcasts::refresh(const QString &feed)
     job["url"] = feed;
     job["etag"] = m_shows.at(i).etag;
     job["modified"] = m_shows.at(i).modified;
-    if (m_active != job && !m_queue.contains(job))
-        addJob(job);
+    if (m_active == job || m_queue.contains(job))
+        return;
+    setStatus(QString());
+    addJob(job);
 }
 
 void Podcasts::refreshAll()
 {
-    setStatus(QString());
     for (int i = 0; i < m_shows.size(); ++i)
         refresh(m_shows.at(i).feed);
 }
@@ -262,10 +282,10 @@ void Podcasts::markSeen(const QString &feed)
 void Podcasts::download(const QString &feed, const QString &path)
 {
     const int i = indexOf(feed);
-    if (i < 0 || QFile::exists(path) || m_active.value("path").toString() == path)
+    if (i < 0 || QFile::exists(path) || downloadingPath() == path)
         return;
-    for (int j = 0; j < m_queue.size(); ++j)
-        if (m_queue.at(j).value("path").toString() == path)
+    for (int j = 0; j < m_downloads.size(); ++j)
+        if (m_downloads.at(j).value("path").toString() == path)
             return;
     const Show &s = m_shows.at(i);
     for (int j = 0; j < s.episodes.size(); ++j) {
@@ -286,20 +306,18 @@ void Podcasts::download(const QString &feed, const QString &path)
 
 void Podcasts::cancelDownload(const QString &path)
 {
-    for (int j = m_queue.size() - 1; j >= 0; --j)
-        if (m_queue.at(j).value("path").toString() == path)
-            m_queue.removeAt(j);
+    for (int j = m_downloads.size() - 1; j >= 0; --j)
+        if (m_downloads.at(j).value("path").toString() == path)
+            m_downloads.removeAt(j);
     if (!path.isEmpty() && downloadingPath() == path)
-        m_worker->requestStop();
+        m_downloader->requestStop();
     Q_EMIT downloadChanged();
     Q_EMIT episodesChanged();
 }
 
 void Podcasts::cancelAllDownloads()
 {
-    for (int j = m_queue.size() - 1; j >= 0; --j)
-        if (m_queue.at(j).value("kind").toString() == "audio")
-            m_queue.removeAt(j);
+    m_downloads.clear();
     cancelDownload(downloadingPath());
 }
 
@@ -313,16 +331,11 @@ void Podcasts::removeDownload(const QString &path)
     Q_EMIT filesChanged();
 }
 
-QString Podcasts::downloadingPath() const { return m_active.value("path").toString(); }
+QString Podcasts::downloadingPath() const { return m_download.value("path").toString(); }
 
 bool Podcasts::busy() const
 {
-    if (!m_active.isEmpty() && downloadingPath().isEmpty())
-        return true;
-    for (int j = 0; j < m_queue.size(); ++j)
-        if (m_queue.at(j).value("kind").toString() != "audio")
-            return true;
-    return false;
+    return !m_active.isEmpty() || !m_queue.isEmpty();
 }
 
 QString Podcasts::downloadText() const
@@ -332,41 +345,32 @@ QString Podcasts::downloadText() const
     QString size = tr("%1 MB").arg(m_doneKb / 1024.0, 0, 'f', 1);
     if (m_totalKb > 0)
         size = tr("%1 of %2 MB").arg(m_doneKb / 1024.0, 0, 'f', 1).arg(m_totalKb / 1024.0, 0, 'f', 1);
-    int waiting = 0;
-    for (int j = 0; j < m_queue.size(); ++j)
-        if (m_queue.at(j).value("kind").toString() == "audio")
-            ++waiting;
+    const int waiting = m_downloads.size();
     // Title last and inserted without arg(): it may contain "%1".
     return tr("Downloading") + " " + size + (waiting ? ", " + tr("%1 waiting").arg(waiting) : QString())
-           + ": " + m_active.value("title").toString();
+           + ": " + m_download.value("title").toString();
 }
 
 void Podcasts::addJob(const QVariantMap &job)
 {
-    // Searches and feeds are short: they go before waiting downloads.
-    int at = m_queue.size();
-    if (job.value("kind").toString() != "audio") {
-        at = 0;
-        while (at < m_queue.size() && m_queue.at(at).value("kind").toString() != "audio")
-            ++at;
-    }
-    m_queue.insert(at, job);
-    if (m_active.isEmpty())
-        next();
-    if (busy() && downloading())
-        setStatus(tr("Waiting for the running download to finish."));
+    (job.value("kind").toString() == "audio" ? m_downloads : m_queue) << job;
+    next();
     Q_EMIT statusChanged();
     Q_EMIT downloadChanged();
 }
 
 void Podcasts::next()
 {
-    if (m_queue.isEmpty() || !m_active.isEmpty())
-        return;
-    m_active = m_queue.takeFirst();
-    m_doneKb = 0;
-    m_totalKb = 0;
-    Q_EMIT startJob(m_active);
+    if (m_active.isEmpty() && !m_queue.isEmpty()) {
+        m_active = m_queue.takeFirst();
+        Q_EMIT startJob(m_active);
+    }
+    if (m_download.isEmpty() && !m_downloads.isEmpty()) {
+        m_download = m_downloads.takeFirst();
+        m_doneKb = 0;
+        m_totalKb = 0;
+        Q_EMIT startDownload(m_download);
+    }
 }
 
 void Podcasts::onProgress(int doneKb, int totalKb)
@@ -381,10 +385,9 @@ void Podcasts::onDone(const QVariantMap &job, const QVariantMap &result)
     const QString kind = job.value("kind").toString();
     const QString error = result.value("error").toString();
     const bool stopped = result.value("stopped").toBool();
-    m_active.clear();
-    // Keep the error of one feed visible while the others are checked.
-    if (kind != "feed" || m_status == tr("Waiting for the running download to finish."))
-        setStatus(QString());
+    // Errors stay visible while other feeds or downloads go on: every new request
+    // of the user clears them.
+    (kind == "audio" ? m_download : m_active).clear();
     Q_EMIT logLine(kind + ": " + (stopped ? QString("stopped") : error.isEmpty() ? QString("ok") : error));
 
     if (stopped) {
@@ -478,6 +481,8 @@ void Podcasts::load()
             QDataStream in(&f);
             in.setVersion(QDataStream::Qt_4_8);
             in >> show.episodes;
+            if (in.status() != QDataStream::Ok) // cut off, for example by a full storage
+                show.episodes.clear();
         }
         if (!show.episodes.isEmpty()) { // otherwise ask for the whole feed again
             show.etag = s.value("etag").toString();

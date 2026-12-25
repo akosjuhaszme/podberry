@@ -4,6 +4,7 @@
 #include "Podcasts.h"
 
 #include <QTextCodec>
+#include <bb/cascades/AbstractCover>
 #include <bb/cascades/AbstractPane>
 #include <bb/cascades/Application>
 #include <bb/cascades/QmlDocument>
@@ -28,5 +29,13 @@ Q_DECL_EXPORT int main(int argc, char **argv)
     qml->setContextProperty("_podcasts", &podcasts);
     AbstractPane *root = qml->createRootObject<AbstractPane>();
     Application::instance()->setScene(root);
+    // Active Frame on the home screen.
+    QmlDocument *coverQml = QmlDocument::create("asset:///cover.qml").parent(&app);
+    coverQml->setContextProperty("_player", &player);
+    AbstractCover *cover = coverQml->hasErrors() ? 0 : coverQml->createRootObject<AbstractCover>();
+    if (cover)
+        Application::instance()->setCover(cover);
+    else // the system then shows a small picture of the app itself
+        player.log("home screen frame: could not be created");
     return Application::exec();
 }

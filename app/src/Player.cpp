@@ -171,7 +171,7 @@ Player::Player(QObject *parent)
     m_section = qBound(int(Audiobooks), QSettings().value("section").toInt(), int(Music));
     if (QFileInfo(QString(kDataDir) + "/log.txt").size() > 200 * 1024)
         QFile::remove(QString(kDataDir) + "/log.txt");
-    log("--- PodBerry 0.2.4 started");
+    log("--- PodBerry 0.2.5 started");
 
     const QString last = QSettings().value("lastPath").toString();
     if (!last.isEmpty() && QFile::exists(last))

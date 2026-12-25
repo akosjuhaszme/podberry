@@ -10,6 +10,13 @@ Page {
     titleBar: TitleBar {
         title: _player.folderName
     }
+    shortcuts: [
+        Shortcut { key: "Space"; onTriggered: _player.togglePlay() },
+        Shortcut { key: "n"; onTriggered: _player.nextFile() },
+        Shortcut { key: "p"; onTriggered: _player.previousFile() },
+        Shortcut { key: "f"; onTriggered: _player.skip(30000) },
+        Shortcut { key: "r"; onTriggered: _player.skip(-30000) }
+    ]
     actions: [
         ActionItem {
             title: _player.playing ? qsTr("Pause") : qsTr("Play")

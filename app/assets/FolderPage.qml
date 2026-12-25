@@ -8,6 +8,11 @@ Page {
     titleBar: TitleBar {
         title: folderPage.folderTitle
     }
+    shortcuts: [
+        Shortcut { key: "Space"; onTriggered: if (_player.hasCurrent) _player.togglePlay() },
+        Shortcut { key: "t"; onTriggered: fileList.scrollToPosition(ScrollPosition.Beginning, ScrollAnimation.Smooth) },
+        Shortcut { key: "b"; onTriggered: fileList.scrollToPosition(ScrollPosition.End, ScrollAnimation.Smooth) }
+    ]
     Container {
         ListView {
             id: fileList

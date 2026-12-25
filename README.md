@@ -4,7 +4,7 @@ Native BlackBerry 10 (Cascades) player for podcasts and audiobooks. It subscribe
 
 **A rooted BlackBerry 10 phone with Development Mode is required** to install the unsigned `.bar` (CI artifact `podberry-dev-bar`).
 
-Status: **0.2.4 alpha**. Playback works on a BlackBerry Passport, also with the screen locked.
+Status: **0.2.5 alpha**. Playback works on a BlackBerry Passport, also with the screen locked.
 
 <p>
   <img src="docs/screenshots/player.png" width="270" alt="Player with speed and sleep timer">
@@ -26,6 +26,8 @@ Cover pictures belong to their owners and are not covered by the MIT license.
 - Shows the cover picture stored in M4B, M4A, MP3 and FLAC files, or `cover.jpg` / `folder.jpg` from the same folder.
 - A file keeps its position when you move it to another folder.
 - Sleep timer (15 to 60 minutes, or the end of the file) and playback speed (0.8 to 2 times).
+- Keys: Space play or pause, N next file, P previous file, F forward 30 s, R back 30 s (in the player); S find podcasts, R check for new episodes, C continue listening (in the library); T top and B bottom in the lists.
+- The Active Frame on the home screen shows the cover picture, the title and the position.
 - Touch and hold a file to start it from the beginning or mark it as finished.
 - **Log** in the menu shows what the player did. The same text is in `Documents/PodBerry/log.txt` (no file names).
 

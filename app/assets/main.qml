@@ -45,6 +45,15 @@ NavigationPane {
         titleBar: TitleBar {
             title: "PodBerry"
         }
+        // The letters of the phone's own apps. They do not fire while a text field has focus.
+        shortcuts: [
+            Shortcut { key: "s"; onTriggered: nav.push(findPageDefinition.createObject()) },
+            Shortcut { key: "r"; onTriggered: _podcasts.refreshAll() },
+            Shortcut { key: "c"; onTriggered: if (_player.continuePath != "") nav.continueListening() },
+            Shortcut { key: "Space"; onTriggered: if (_player.hasCurrent) _player.togglePlay() },
+            Shortcut { key: "t"; onTriggered: folderList.scrollToPosition(ScrollPosition.Beginning, ScrollAnimation.Smooth) },
+            Shortcut { key: "b"; onTriggered: folderList.scrollToPosition(ScrollPosition.End, ScrollAnimation.Smooth) }
+        ]
         actions: [
             ActionItem {
                 title: qsTr("Find podcasts")
@@ -114,10 +123,7 @@ NavigationPane {
                 Button {
                     text: _player.playing && _player.currentPath == _player.continuePath ? qsTr("Now playing") : qsTr("Continue listening")
                     horizontalAlignment: HorizontalAlignment.Center
-                    onClicked: {
-                        _player.open(_player.continuePath);
-                        nav.push(playerPageDefinition.createObject());
-                    }
+                    onClicked: nav.continueListening()
                 }
             }
             ActivityIndicator {
@@ -143,6 +149,7 @@ NavigationPane {
                 textStyle.base: SystemDefaults.TextStyles.SubtitleText
             }
             ListView {
+                id: folderList
                 dataModel: ArrayDataModel {
                     id: folderModel
                 }
@@ -169,6 +176,11 @@ NavigationPane {
                 }
             }
         }
+    }
+
+    function continueListening() {
+        _player.open(_player.continuePath);
+        nav.push(playerPageDefinition.createObject());
     }
 
     function fillFolders() {

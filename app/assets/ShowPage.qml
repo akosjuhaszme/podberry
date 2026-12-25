@@ -8,6 +8,12 @@ Page {
     titleBar: TitleBar {
         title: showPage.showTitle
     }
+    shortcuts: [
+        Shortcut { key: "r"; onTriggered: _podcasts.refresh(showPage.feed) },
+        Shortcut { key: "Space"; onTriggered: if (_player.hasCurrent) _player.togglePlay() },
+        Shortcut { key: "t"; onTriggered: episodeList.scrollToPosition(ScrollPosition.Beginning, ScrollAnimation.Smooth) },
+        Shortcut { key: "b"; onTriggered: episodeList.scrollToPosition(ScrollPosition.End, ScrollAnimation.Smooth) }
+    ]
     actions: [
         ActionItem {
             title: qsTr("Check for new episodes")
@@ -51,6 +57,7 @@ Page {
             }
         }
         ListView {
+            id: episodeList
             dataModel: ArrayDataModel {
                 id: episodeModel
             }

@@ -4,7 +4,7 @@ Native BlackBerry 10 (Cascades) player for podcasts and audiobooks. It subscribe
 
 **A rooted BlackBerry 10 phone with Development Mode is required** to install the unsigned `.bar` (CI artifact `podberry-dev-bar`).
 
-Status: **0.3.0 alpha**. Playback works on a BlackBerry Passport, also with the screen locked.
+Status: **0.4.0 alpha**. Playback works on a BlackBerry Passport, also with the screen locked. The notifications for new episodes (new in 0.4.0) have not been tried on a phone yet.
 
 <p>
   <img src="docs/screenshots/player.png" width="270" alt="Player with speed and sleep timer">
@@ -35,6 +35,7 @@ Cover pictures belong to their owners and are not covered by the MIT license.
 - **Find podcasts** searches Apple's public podcast directory (free, no account). You can also enter the address of an RSS feed (`feed://` links work too) or a link to a show on podcasts.apple.com.
 - Tap an episode to download it, tap it again to play it. Episodes are saved in `documents/PodBerry/Podcasts/<show>`.
 - Feeds are checked when you start the app, at most every 6 hours, or with **Check for new episodes**.
+- New episodes also appear as notifications in the Hub while the app is closed: a small background program looks at the feeds every 6 hours (or every 3 hours, or not at all; see **Settings**). It reads only the beginning of each feed (256 KB), downloads no episodes, and the first check of a show reports nothing.
 - You can search and check for new episodes while a download is running.
 - Downloads continue after a lost connection when the server allows it.
 - HTTPS goes through a bundled Mbed TLS, because the phone's own TLS is too old for many servers.

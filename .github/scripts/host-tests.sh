@@ -16,6 +16,9 @@ if pkg-config --exists Qt5Core 2>/dev/null; then
   g++ -std=c++11 $flags -Wno-deprecated-declarations -fPIC tests/test_feed.cpp app/src/Feed.cpp \
     app/src/HttpUtil.cpp app/src/PlayUtil.cpp $(pkg-config --cflags --libs Qt5Core) -o "$out/feed"
   "$out/feed"
+  g++ -std=c++11 $flags -fPIC tests/test_newepisodes.cpp app/src/NewEpisodes.cpp \
+    $(pkg-config --cflags --libs Qt5Core) -o "$out/newepisodes"
+  "$out/newepisodes"
   g++ -std=c++11 $flags -fPIC tests/test_cover.cpp app/src/Cover.cpp $(pkg-config --cflags --libs Qt5Core) -o "$out/cover"
   "$out/cover"
 else

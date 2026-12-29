@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "Podcasts.h"
+#include "BackgroundState.h"
 #include "Feed.h"
 #include "HttpUtil.h"
 #include "NetWorker.h"
@@ -53,7 +54,10 @@ Podcasts::Podcasts(QObject *parent)
     m_downloadThread.start();
     load();
     const uint now = QDateTime::currentDateTime().toTime_t();
-    if (!m_shows.isEmpty() && now - QSettings().value("podcasts/checked").toUInt() > kAutoRefreshSeconds)
+    const uint checked = QSettings().value("podcasts/checked").toUInt();
+    // The background program only notifies new episodes, the list is filled here.
+    const uint found = QSettings(kStateOrg, kStateName).value("foundAt").toUInt();
+    if (!m_shows.isEmpty() && (now - checked > kAutoRefreshSeconds || found > checked))
         refreshAll();
 }
 
@@ -264,6 +268,12 @@ void Podcasts::refreshAll()
 {
     for (int i = 0; i < m_shows.size(); ++i)
         refresh(m_shows.at(i).feed);
+}
+
+void Podcasts::onNotificationOpened()
+{
+    Q_EMIT notificationOpened();
+    refreshAll();
 }
 
 void Podcasts::markSeen(const QString &feed)

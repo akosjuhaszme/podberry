@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: MIT
+#include "BackgroundTimer.h"
 #include "Http.h"
 #include "Player.h"
 #include "Podcasts.h"
 
 #include <QTextCodec>
+#include <QTimer>
 #include <bb/cascades/AbstractCover>
 #include <bb/cascades/AbstractPane>
 #include <bb/cascades/Application>
 #include <bb/cascades/QmlDocument>
+#include <bb/system/InvokeManager>
+#include <bb/system/InvokeRequest>
 
 using namespace bb::cascades;
 
@@ -22,11 +26,17 @@ Q_DECL_EXPORT int main(int argc, char **argv)
     httpGlobalInit();
     Player player;
     Podcasts podcasts;
+    BackgroundTimer background;
+    bb::system::InvokeManager invoke;
+    // The only request that this app takes, see bar-descriptor.xml.
+    QObject::connect(&invoke, SIGNAL(invoked(const bb::system::InvokeRequest &)), &podcasts, SLOT(onNotificationOpened()));
+    QObject::connect(&background, SIGNAL(message(QString)), &player, SLOT(log(QString)));
     QObject::connect(&podcasts, SIGNAL(filesChanged()), &player, SLOT(rescan()));
     QObject::connect(&podcasts, SIGNAL(logLine(QString)), &player, SLOT(log(QString)));
     QmlDocument *qml = QmlDocument::create("asset:///main.qml").parent(&app);
     qml->setContextProperty("_player", &player);
     qml->setContextProperty("_podcasts", &podcasts);
+    qml->setContextProperty("_background", &background);
     AbstractPane *root = qml->createRootObject<AbstractPane>();
     Application::instance()->setScene(root);
     // Active Frame on the home screen.
@@ -37,5 +47,7 @@ Q_DECL_EXPORT int main(int argc, char **argv)
         Application::instance()->setCover(cover);
     else // the system then shows a small picture of the app itself
         player.log("home screen frame: could not be created");
+    // The system takes the timer only from an app in the foreground, so not at once.
+    QTimer::singleShot(3000, &background, SLOT(ensure()));
     return Application::exec();
 }

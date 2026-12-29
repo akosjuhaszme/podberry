@@ -23,9 +23,18 @@ add_library(mbedtls_bundled STATIC ${MBEDTLS_SOURCES})
 target_compile_definitions(mbedtls_bundled PUBLIC MBEDTLS_THREADING_C MBEDTLS_THREADING_PTHREAD)
 target_include_directories(mbedtls_bundled PUBLIC "${MBEDTLS_DIR}/include" PRIVATE "${MBEDTLS_DIR}/library")
 
-qt4_wrap_cpp(MOC_SOURCES src/Player.h src/Podcasts.h src/NetWorker.h)
-add_executable(podberry src/main.cpp src/Player.cpp src/PlayUtil.cpp src/Podcasts.cpp src/NetWorker.cpp
-    src/Feed.cpp src/Cover.cpp src/Http.cpp src/SocketConnect.cpp src/HttpUtil.cpp ${MOC_SOURCES})
-target_include_directories(podberry PRIVATE src)
-target_link_libraries(podberry PRIVATE
-    bbcascades bbmultimedia bbsystem bbdata bb QtDeclarative QtScript QtSvg QtSql QtXmlPatterns QtGui QtNetwork mbedtls_bundled socket QtCore)
+qt4_wrap_cpp(MOC_SOURCES src/Player.h src/Podcasts.h src/NetWorker.h src/BackgroundTimer.h)
+# Shared by the app and its background program.
+add_library(feedcore STATIC src/Feed.cpp src/Http.cpp src/SocketConnect.cpp src/HttpUtil.cpp src/PlayUtil.cpp)
+target_include_directories(feedcore PUBLIC src)
+target_link_libraries(feedcore PUBLIC mbedtls_bundled)
+
+add_executable(podberry src/main.cpp src/Player.cpp src/Podcasts.cpp src/NetWorker.cpp src/Cover.cpp
+    src/BackgroundTimer.cpp ${MOC_SOURCES})
+target_link_libraries(podberry PRIVATE feedcore
+    bbcascades bbmultimedia bbsystem bbdata bb QtDeclarative QtScript QtSvg QtSql QtXmlPatterns QtGui QtNetwork socket QtCore)
+
+qt4_wrap_cpp(HEADLESS_MOC src/HeadlessRunner.h src/EpisodeCheck.h)
+add_executable(podberry-headless src/headless.cpp src/HeadlessRunner.cpp src/EpisodeCheck.cpp src/NewEpisodes.cpp ${HEADLESS_MOC})
+target_link_libraries(podberry-headless PRIVATE feedcore
+    bbplatform bbsystem bbdata bb QtDeclarative QtScript QtSvg QtSql QtXmlPatterns QtGui QtNetwork socket QtCore)

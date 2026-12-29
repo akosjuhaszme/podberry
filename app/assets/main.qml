@@ -28,6 +28,10 @@ NavigationPane {
         ComponentDefinition {
             id: aboutPageDefinition
             source: "asset:///AboutPage.qml"
+        },
+        ComponentDefinition {
+            id: settingsPageDefinition
+            source: "asset:///SettingsPage.qml"
         }
     ]
 
@@ -36,6 +40,10 @@ NavigationPane {
         helpAction: HelpActionItem {
             title: qsTr("About")
             onTriggered: nav.push(aboutPageDefinition.createObject())
+        }
+        settingsAction: SettingsActionItem {
+            title: qsTr("Settings")
+            onTriggered: nav.push(settingsPageDefinition.createObject())
         }
     }
 
@@ -215,11 +223,16 @@ NavigationPane {
         _podcasts.markSeen(feed);
     }
 
+    function showPodcasts() {
+        _player.section = 1;
+    }
+
     onPopTransitionEnded: page.destroy()
 
     onCreationCompleted: {
         _player.foldersChanged.connect(nav.fillFolders);
         _podcasts.showsChanged.connect(nav.fillFolders);
+        _podcasts.notificationOpened.connect(nav.showPodcasts);
         nav.fillFolders();
         sectionControl.selectedIndex = _player.section;
         sectionControl.ready = true;

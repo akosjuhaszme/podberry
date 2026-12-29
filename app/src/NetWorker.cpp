@@ -13,7 +13,7 @@
 namespace {
 
 const char kCaFile[] = "app/native/assets/cacert.pem";
-const char kUserAgent[] = "User-Agent: PodBerry/0.3 (BlackBerry 10)";
+const char kUserAgent[] = "User-Agent: PodBerry/0.4 (BlackBerry 10)";
 const int kTimeoutMs = 30000;
 const int kMaxRestarts = 3; // each one downloads everything again
 const int kMaxTextBytes = 24 * 1024 * 1024;

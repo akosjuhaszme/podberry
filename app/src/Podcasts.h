@@ -42,7 +42,6 @@ public:
     Q_INVOKABLE void unsubscribe(const QString &feed); // keeps the downloaded files
     Q_INVOKABLE bool subscribed(const QString &feed) const;
     Q_INVOKABLE void refresh(const QString &feed);
-    Q_INVOKABLE void refreshAll();
     Q_INVOKABLE void markSeen(const QString &feed);
     // { title, description, path, state }; state: "" (on the server), "waiting" or "downloaded".
     Q_INVOKABLE QVariantList episodes(const QString &feed) const;
@@ -51,7 +50,13 @@ public:
     Q_INVOKABLE void cancelAllDownloads();
     Q_INVOKABLE void removeDownload(const QString &path);
 
+public Q_SLOTS:
+    void refreshAll();
+    // A tap on a notification for a new episode opened the app or brought it to the front.
+    void onNotificationOpened();
+
 Q_SIGNALS:
+    void notificationOpened();
     void showsChanged();
     void resultsChanged();
     void statusChanged();

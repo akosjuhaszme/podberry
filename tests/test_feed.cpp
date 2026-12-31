@@ -35,6 +35,7 @@ int main()
     CHECK(episodeFileName(a) == "2026-12-24 New.mp3");
     CHECK(b.value("url") == "https://a.example/x.php?id=1&b=2");
     CHECK(b.value("duration") == "1:01:01");
+    CHECK(b.value("size").toLongLong() == 5 && a.value("size").toLongLong() == 0);
     CHECK(episodeFileName(b) == "2026-12-23 Old part 1 2.m4a");
 
     // Broken after the first episode: keep what was readable.

@@ -60,6 +60,7 @@ QVariantMap readItem(QXmlStreamReader *x)
             if (!e.contains("url") && !type.startsWith("video/") && !type.startsWith("image/")) {
                 e["url"] = x->attributes().value("url").toString().trimmed();
                 e["type"] = type;
+                e["size"] = x->attributes().value("length").toString().toLongLong();
             }
             x->skipCurrentElement();
         } else {

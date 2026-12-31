@@ -2,7 +2,7 @@
 <qnx xmlns="http://www.qnx.com/schemas/application/1.0">
     <id>com.github.akosjuhaszme.podberry</id>
     <name>PodBerry</name>
-    <versionNumber>0.4.0</versionNumber>
+    <versionNumber>0.5.0</versionNumber>
     <!-- Without this the packager silently drops entryPoint and invoke-target. -->
     <platformVersion>10.3.0</platformVersion>
     <buildId>1</buildId>
@@ -44,6 +44,24 @@
         <filter>
             <action>bb.action.OPEN</action>
             <mime-type>application/vnd.podberry.open</mime-type>
+        </filter>
+        <!-- The phone's Share menu, for audio files: src/Importer.cpp copies them to Audiobooks. -->
+        <filter>
+            <action>bb.action.SHARE</action>
+            <mime-type>*</mime-type>
+            <property var="uris" value="file://"/>
+            <property var="exts" value="m4b,m4a,mp3,aac,ogg,oga,flac,wav,amr,wma"/>
+        </filter>
+        <filter>
+            <action>bb.action.SHARE</action>
+            <mime-type>audio/*</mime-type>
+            <property var="uris" value="file://"/>
+        </filter>
+        <!-- Several files at once: the data is a list of file uris. -->
+        <filter>
+            <action>bb.action.SHARE</action>
+            <mime-type>filelist/*</mime-type>
+            <property var="uris" value="list://"/>
         </filter>
     </invoke-target>
     <icon>

@@ -171,7 +171,7 @@ Player::Player(QObject *parent)
     m_section = qBound(int(Audiobooks), QSettings().value("section").toInt(), int(Music));
     if (QFileInfo(QString(kDataDir) + "/log.txt").size() > 200 * 1024)
         QFile::remove(QString(kDataDir) + "/log.txt");
-    log("--- PodBerry 0.3.0 started");
+    log("--- PodBerry " + QCoreApplication::applicationVersion() + " started");
 
     const QString last = QSettings().value("lastPath").toString();
     if (!last.isEmpty() && QFile::exists(last))
@@ -272,6 +272,12 @@ void Player::rescan()
     QTimer::singleShot(100, this, SLOT(scan())); // let the page draw first
 }
 
+void Player::showAudiobooks()
+{
+    setSection(Audiobooks);
+    rescan();
+}
+
 void Player::scan()
 {
     QMap<QString, int> counts, sections;
@@ -315,26 +321,34 @@ QStringList Player::paths(const QString &folder) const
     return out;
 }
 
+bool Player::isFinished(const QString &path)
+{
+    return QSettings().value(key(path) + "/done").toBool();
+}
+
+QString Player::progressText(const QString &path)
+{
+    const QSettings s;
+    const QString k = key(path);
+    const unsigned pos = s.value(k + "/pos").toUInt(), dur = s.value(k + "/dur").toUInt();
+    if (s.value(k + "/done").toBool())
+        return tr("Finished");
+    if (pos == 0)
+        return QString();
+    return dur ? tr("%1 of %2").arg(timeText(pos), timeText(dur)) : timeText(pos);
+}
+
 QVariantList Player::files(const QString &folder) const
 {
     QVariantList out;
     QSettings s;
     const QStringList list = paths(folder);
     for (int i = 0; i < list.size(); ++i) {
-        const QString k = key(list.at(i));
-        const unsigned pos = s.value(k + "/pos").toUInt();
-        const unsigned dur = s.value(k + "/dur").toUInt();
-        QString text;
-        if (s.value(k + "/done").toBool())
-            text = tr("Finished");
-        else if (pos > 0)
-            text = dur ? tr("%1 of %2").arg(timeText(pos), timeText(dur)) : timeText(pos);
-        else
-            text = tr("New");
+        const QString text = progressText(list.at(i));
         QVariantMap m;
         m["path"] = list.at(i);
         m["title"] = QFileInfo(list.at(i)).completeBaseName();
-        m["description"] = text;
+        m["description"] = text.isEmpty() ? tr("New") : text;
         out << m;
     }
     return out;

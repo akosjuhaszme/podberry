@@ -268,7 +268,28 @@ QVariantList Podcasts::episodes(const QString &feed) const
         m["description"] = tr("Downloaded") + " · " + tr("no longer in the feed");
         out << m;
     }
+    if (s.oldestFirst)
+        for (int i = 0, j = out.size() - 1; i < j; ++i, --j)
+            out.swap(i, j);
     return out;
+}
+
+bool Podcasts::oldestFirst(const QString &feed) const
+{
+    const Show *show = find(feed);
+    return show && show->oldestFirst;
+}
+
+void Podcasts::setOldestFirst(const QString &feed, bool oldest)
+{
+    const int i = indexOf(feed);
+    if (i >= 0) {
+        m_shows[i].oldestFirst = oldest;
+        saveList();
+    } else if (m_preview.feed == feed) { // kept when the user subscribes
+        m_preview.oldestFirst = oldest;
+    }
+    Q_EMIT episodesChanged();
 }
 
 void Podcasts::search(const QString &input)
@@ -762,6 +783,7 @@ void Podcasts::load()
         show.folder = s.value("folder").toString();
         show.seen = s.value("seen").toUInt();
         show.handled = s.value("handled").toStringList();
+        show.oldestFirst = s.value("oldestFirst").toBool();
         QFile f(episodesFile(show.feed));
         if (f.open(QIODevice::ReadOnly)) {
             QDataStream in(&f);
@@ -793,6 +815,7 @@ void Podcasts::saveList() const
         s.setValue("folder", show.folder);
         s.setValue("seen", show.seen);
         s.setValue("handled", show.handled);
+        s.setValue("oldestFirst", show.oldestFirst);
         s.setValue("etag", show.etag);
         s.setValue("modified", show.modified);
     }

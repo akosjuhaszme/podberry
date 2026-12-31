@@ -8,6 +8,7 @@ Page {
     property string showTitle: ""
     property bool subscribed: false
     property bool onlyDownloaded: false
+    property bool oldestFirst: false
     titleBar: TitleBar {
         title: showPage.showTitle
     }
@@ -23,6 +24,15 @@ Page {
             imageSource: "asset:///images/ic_select.png"
             ActionBar.placement: ActionBarPlacement.OnBar
             onTriggered: episodeList.multiSelectHandler.active = true
+        },
+        ActionItem {
+            title: showPage.oldestFirst ? qsTr("Newest first") : qsTr("Oldest first")
+            imageSource: "asset:///images/ic_sort.png"
+            ActionBar.placement: ActionBarPlacement.OnBar
+            onTriggered: {
+                _podcasts.setOldestFirst(showPage.feed, !showPage.oldestFirst);
+                episodeList.scrollToPosition(ScrollPosition.Beginning, ScrollAnimation.None);
+            }
         },
         ActionItem {
             title: qsTr("Check for new episodes")
@@ -197,6 +207,7 @@ Page {
     }
     function fill() {
         showPage.subscribed = _podcasts.subscribed(showPage.feed);
+        showPage.oldestFirst = _podcasts.oldestFirst(showPage.feed);
         var all = _podcasts.episodes(showPage.feed);
         var list = [];
         for (var k = 0; k < all.length; ++k)

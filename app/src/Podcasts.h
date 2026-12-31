@@ -64,6 +64,8 @@ public:
     Q_INVOKABLE void markSeen(const QString &feed);
     // { title, description, path, state }; state: "" (on the server), "waiting" or "downloaded".
     Q_INVOKABLE QVariantList episodes(const QString &feed) const;
+    Q_INVOKABLE bool oldestFirst(const QString &feed) const; // order of episodes(), kept for each show
+    Q_INVOKABLE void setOldestFirst(const QString &feed, bool oldest);
     Q_INVOKABLE void download(const QString &feed, const QString &path);
     Q_INVOKABLE void cancelDownload(const QString &path);
     Q_INVOKABLE void cancelAllDownloads();
@@ -101,7 +103,8 @@ private:
         uint seen;            // date of the newest episode the user has seen listed
         QVariantList episodes;
         QStringList handled;  // files that were downloaded once: not again by themselves
-        Show() : seen(0) {}
+        bool oldestFirst;     // order on the show page
+        Show() : seen(0), oldestFirst(false) {}
     };
 
     int indexOf(const QString &feed) const;

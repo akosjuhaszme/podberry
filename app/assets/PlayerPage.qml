@@ -37,14 +37,6 @@ Page {
             onTriggered: _player.skip(30000)
         },
         ActionItem {
-            // Never for audiobooks. The title tells the state.
-            title: _player.shuffle ? qsTr("Shuffle: on") : qsTr("Shuffle: off")
-            imageSource: "asset:///images/ic_shuffle.png"
-            enabled: _player.canShuffle
-            ActionBar.placement: ActionBarPlacement.OnBar
-            onTriggered: _player.shuffle = !_player.shuffle
-        },
-        ActionItem {
             title: qsTr("Previous file")
             imageSource: "asset:///images/ic_prev.png"
             ActionBar.placement: ActionBarPlacement.InOverflow
@@ -101,10 +93,33 @@ Page {
             Label {
                 text: _player.positionText
                 horizontalAlignment: HorizontalAlignment.Left
+                verticalAlignment: VerticalAlignment.Center
+            }
+            Container {
+                visible: _player.canShuffle // never for audiobooks
+                layout: StackLayout {
+                    orientation: LayoutOrientation.LeftToRight
+                }
+                horizontalAlignment: HorizontalAlignment.Center
+                verticalAlignment: VerticalAlignment.Center
+                Label {
+                    text: qsTr("Shuffle")
+                    verticalAlignment: VerticalAlignment.Center
+                }
+                ToggleButton {
+                    id: shuffleToggle
+                    verticalAlignment: VerticalAlignment.Center
+                    onCheckedChanged: {
+                        // Also called when the page shows the current state: nothing to do then.
+                        if (shuffleToggle.checked != _player.shuffle)
+                            _player.shuffle = shuffleToggle.checked;
+                    }
+                }
             }
             Label {
                 text: _player.durationText
                 horizontalAlignment: HorizontalAlignment.Right
+                verticalAlignment: VerticalAlignment.Center
             }
         }
         Container {
@@ -192,6 +207,9 @@ Page {
     function showSleep() {
         playerPage.choose(sleepDrop, _player.sleepChoice);
     }
+    function showShuffle() {
+        shuffleToggle.checked = _player.shuffle;
+    }
     function sliderTouched(event) {
         if (event.isDown())
             playerPage.fingerOnSlider = true;
@@ -215,7 +233,9 @@ Page {
         playerPage.showPosition();
         _player.speedChanged.connect(playerPage.showSpeed);
         _player.sleepChanged.connect(playerPage.showSleep);
+        _player.shuffleChanged.connect(playerPage.showShuffle);
         playerPage.showSpeed();
         playerPage.showSleep();
+        playerPage.showShuffle();
     }
 }

@@ -31,10 +31,12 @@ Page {
                                 title: ListItemData.title
                                 ActionItem {
                                     title: qsTr("Start from the beginning")
+                                    imageSource: "asset:///images/ic_start.png"
                                     onTriggered: fileItem.ListItem.view.startOver(ListItemData.path)
                                 }
                                 ActionItem {
                                     title: qsTr("Mark as finished")
+                                    imageSource: "asset:///images/ic_check.png"
                                     onTriggered: fileItem.ListItem.view.setFinished(ListItemData.path)
                                 }
                             }

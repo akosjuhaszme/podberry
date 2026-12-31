@@ -26,18 +26,21 @@ Page {
         },
         ActionItem {
             title: qsTr("Check for new episodes")
+            imageSource: "asset:///images/ic_refresh.png"
             enabled: showPage.subscribed
             ActionBar.placement: ActionBarPlacement.InOverflow
             onTriggered: _podcasts.refresh(showPage.feed)
         },
         ActionItem {
             title: qsTr("Stop downloads")
+            imageSource: "asset:///images/ic_stop.png"
             enabled: _podcasts.downloadText != ""
             ActionBar.placement: ActionBarPlacement.InOverflow
             onTriggered: _podcasts.cancelAllDownloads()
         },
         ActionItem {
             title: qsTr("Unsubscribe")
+            imageSource: "asset:///images/ic_unsubscribe.png"
             enabled: showPage.subscribed
             ActionBar.placement: ActionBarPlacement.InOverflow
             onTriggered: {
@@ -140,6 +143,7 @@ Page {
                                 }
                                 ActionItem {
                                     title: qsTr("Stop download")
+                                    imageSource: "asset:///images/ic_stop.png"
                                     enabled: ListItemData.state == "waiting"
                                     onTriggered: episodeItem.ListItem.view.stopDownload(ListItemData.path)
                                 }

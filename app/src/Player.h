@@ -4,6 +4,8 @@
 #ifndef PLAYER_H
 #define PLAYER_H
 
+#include "Shuffle.h"
+
 #include <QDateTime>
 #include <QHash>
 #include <QObject>
@@ -42,6 +44,9 @@ class Player : public QObject
     Q_PROPERTY(int sleepChoice READ sleepChoice WRITE setSleepChoice NOTIFY sleepChanged)
     Q_PROPERTY(QString sleepText READ sleepText NOTIFY sleepChanged)
     Q_PROPERTY(int speedPercent READ speedPercent WRITE setSpeedPercent NOTIFY speedChanged)
+    // For the section of the current file; audiobooks are never shuffled.
+    Q_PROPERTY(bool shuffle READ shuffle WRITE setShuffle NOTIFY shuffleChanged)
+    Q_PROPERTY(bool canShuffle READ canShuffle NOTIFY shuffleChanged)
     Q_PROPERTY(QString status READ status NOTIFY statusChanged)
     Q_PROPERTY(QString logText READ logText NOTIFY logChanged)
 
@@ -70,6 +75,9 @@ public:
     QString sleepText() const;
     int speedPercent() const { return m_speed; }
     void setSpeedPercent(int percent);
+    bool shuffle() const;
+    void setShuffle(bool on);
+    bool canShuffle() const;
     QString status() const { return m_status; }
     // Newest line first. Also written to Documents/PodBerry/log.txt.
     QString logText() const { return m_log.join("\n"); }
@@ -107,6 +115,7 @@ Q_SIGNALS:
     void statusChanged();
     void sleepChanged();
     void speedChanged();
+    void shuffleChanged();
     void logChanged();
 
 private Q_SLOTS:
@@ -127,6 +136,8 @@ private:
     bool prepareSource();
     void closeSource();
     void step(int direction, bool start = true);
+    void shuffleStep(int direction, bool start, bool byUser);
+    QStringList shuffleFiles();
     void applySpeed();
     bool sleepTimeOver() const;
     bool stillResuming(unsigned ms);
@@ -160,6 +171,9 @@ private:
     int m_sleepChoice;
     QDateTime m_sleepAt;  // for a choice in minutes
     int m_speed;          // percent
+    Shuffle m_order;
+    QString m_shuffleScope;     // folder the shuffled files come from
+    QStringList m_shuffleFiles; // all of them, read once
     QHash<QString, QString> m_covers; // by path, also the files without one
 };
 

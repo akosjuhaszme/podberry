@@ -91,6 +91,16 @@ int sectionOf(const QString &path)
     return Music;
 }
 
+// Songs are shuffled over the whole music folder, everything else within its own folder.
+QString shuffleScope(const QString &path)
+{
+    const QList<Root> roots = searchRoots();
+    for (int i = 0; i < roots.size(); ++i)
+        if (roots.at(i).path.endsWith("/music") && path.startsWith(roots.at(i).path + "/"))
+            return roots.at(i).path;
+    return QFileInfo(path).absolutePath();
+}
+
 // A file directly in an audiobook folder is a whole book, not a chapter.
 bool isWholeBook(const QString &path)
 {
@@ -164,6 +174,7 @@ Player::Player(QObject *parent)
 
     connect(QCoreApplication::instance(), SIGNAL(aboutToQuit()), SLOT(save()));
 
+    qsrand(QDateTime::currentDateTime().toTime_t());
     QDir().mkpath(kDataDir);
     QDir().mkpath(QString(kDataDir) + "/Audiobooks");
     QDir().mkpath(QString(kDataDir) + "/Podcasts");
@@ -306,6 +317,7 @@ void Player::scan()
     }
     m_scanning = false;
     m_covers.clear(); // a picture may have been added
+    m_shuffleScope.clear();
     Q_EMIT foldersChanged();
     Q_EMIT continueChanged(); // files may be gone
 }
@@ -373,6 +385,7 @@ void Player::load(const QString &path, bool start)
             .arg(s.value(key(path) + "/pos").toUInt()).arg(m_dur).arg(m_pos));
     setStatus(QString());
     Q_EMIT currentChanged();
+    Q_EMIT shuffleChanged();
     Q_EMIT continueChanged();
     Q_EMIT positionChanged();
     if (start)
@@ -680,7 +693,10 @@ void Player::onCompleted()
     }
     if (isWholeBook(m_path))
         return; // the next file is another book
-    step(1, !sleep); // after the sleep timer only ready for next time
+    if (shuffle())
+        shuffleStep(1, !sleep, false);
+    else
+        step(1, !sleep); // after the sleep timer only ready for next time
 }
 
 void Player::step(int direction, bool start)
@@ -693,8 +709,71 @@ void Player::step(int direction, bool start)
     }
 }
 
-void Player::nextFile() { step(1); }
-void Player::previousFile() { step(-1); }
+void Player::nextFile() { shuffle() ? shuffleStep(1, true, true) : step(1); }
+void Player::previousFile() { shuffle() ? shuffleStep(-1, true, true) : step(-1); }
+
+bool Player::canShuffle() const { return !m_path.isEmpty() && sectionOf(m_path) != Audiobooks; }
+
+bool Player::shuffle() const
+{
+    return canShuffle() && QSettings().value(QString("shuffle/%1").arg(sectionOf(m_path))).toBool();
+}
+
+void Player::setShuffle(bool on)
+{
+    if (!canShuffle() || on == shuffle())
+        return;
+    QSettings().setValue(QString("shuffle/%1").arg(sectionOf(m_path)), on);
+    m_order.reset();
+    log(on ? "shuffle on" : "shuffle off");
+    Q_EMIT shuffleChanged();
+}
+
+QStringList Player::shuffleFiles()
+{
+    const QString scope = shuffleScope(m_path);
+    if (scope != m_shuffleScope) { // also after a rescan
+        m_shuffleScope = scope;
+        m_shuffleFiles.clear();
+        QDirIterator it(scope, QDir::Files | QDir::Readable,
+                        scope.endsWith("/music") ? QDirIterator::Subdirectories : QDirIterator::NoIteratorFlags);
+        while (it.hasNext()) {
+            it.next();
+            if (isAudioFile(utf8(it.fileName())))
+                m_shuffleFiles << it.fileInfo().absoluteFilePath();
+        }
+    }
+    return m_shuffleFiles;
+}
+
+void Player::shuffleStep(int direction, bool start, bool byUser)
+{
+    const bool podcast = sectionOf(m_path) == Podcasts;
+    QString path;
+    if (direction < 0) {
+        path = m_order.previous(m_path);
+    } else {
+        const QStringList all = shuffleFiles();
+        QStringList left;
+        for (int i = 0; i < all.size(); ++i)
+            if (!podcast || !isFinished(all.at(i))) // episodes are heard once
+                left << all.at(i);
+        path = m_order.next(left, m_path, qrand());
+        if (path.isEmpty() && byUser) // everything was played: a new round
+            path = m_order.next(left, m_path, qrand());
+    }
+    if (path.isEmpty())
+        return;
+    if (!QFile::exists(path)) {
+        log("shuffle: the file is gone");
+        m_shuffleScope.clear();
+        m_order.reset();
+        return;
+    }
+    if (!podcast)
+        startOver(path); // a song starts at its beginning
+    load(path, start);
+}
 
 void Player::save()
 {

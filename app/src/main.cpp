@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "BackgroundTimer.h"
+#include "Feedback.h"
 #include "Http.h"
 #include "Importer.h"
 #include "Player.h"
@@ -38,8 +39,10 @@ Q_DECL_EXPORT int main(int argc, char **argv)
     QObject::connect(&background, SIGNAL(message(QString)), &player, SLOT(log(QString)));
     QObject::connect(&podcasts, SIGNAL(filesChanged()), &player, SLOT(rescan()));
     QObject::connect(&podcasts, SIGNAL(logLine(QString)), &player, SLOT(log(QString)));
+    Feedback feedback("akosjuhaszme+bb@gmail.com", "https://github.com/akosjuhaszme/podberry/issues/new/choose");
     QmlDocument *qml = QmlDocument::create("asset:///main.qml").parent(&app);
     qml->setContextProperty("_player", &player);
+    qml->setContextProperty("_feedback", &feedback);
     qml->setContextProperty("_podcasts", &podcasts);
     qml->setContextProperty("_background", &background);
     qml->setContextProperty("_importer", &importer);

@@ -37,6 +37,14 @@ Page {
             onTriggered: _player.skip(30000)
         },
         ActionItem {
+            // Never for audiobooks. The title tells the state.
+            title: _player.shuffle ? qsTr("Shuffle: on") : qsTr("Shuffle: off")
+            imageSource: "asset:///images/ic_shuffle.png"
+            enabled: _player.canShuffle
+            ActionBar.placement: ActionBarPlacement.OnBar
+            onTriggered: _player.shuffle = !_player.shuffle
+        },
+        ActionItem {
             title: qsTr("Previous file")
             imageSource: "asset:///images/ic_prev.png"
             ActionBar.placement: ActionBarPlacement.InOverflow

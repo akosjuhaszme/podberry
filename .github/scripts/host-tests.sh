@@ -29,3 +29,7 @@ if pkg-config --exists Qt5Core 2>/dev/null; then
 else
   echo "feed and cover tests skipped (no Qt 5)"
 fi
+
+# What a feedback e-mail hides from the log
+g++ -std=c++11 -Wall -Wextra -Werror -Wno-format-extra-args tests/test_logscrub.cpp app/src/LogScrub.cpp -o "$out/logscrub"
+"$out/logscrub"

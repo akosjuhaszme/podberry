@@ -71,6 +71,7 @@ NavigationPane {
             },
             ActionItem {
                 title: _player.section == 1 ? qsTr("Check for new episodes") : qsTr("Rescan")
+                imageSource: "asset:///images/ic_refresh.png"
                 ActionBar.placement: ActionBarPlacement.InOverflow
                 onTriggered: {
                     if (_player.section == 1)

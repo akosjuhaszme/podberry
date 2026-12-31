@@ -4,7 +4,7 @@ Native BlackBerry 10 (Cascades) player for podcasts and audiobooks. It subscribe
 
 **A rooted BlackBerry 10 phone with Development Mode is required** to install the unsigned `.bar` (CI artifact `podberry-dev-bar`).
 
-Status: **0.5.0 alpha**. Playback works on a BlackBerry Passport, also with the screen locked. The notifications for new episodes (0.4.0), and the download settings and the import from the Share menu (0.5.0), have not been tried on a phone yet.
+Status: **0.5.1 alpha**. Playback works on a BlackBerry Passport, also with the screen locked. The notifications for new episodes (0.4.0), and the download settings and the import from the Share menu (0.5.0), have not been tried on a phone yet.
 
 <p>
   <img src="docs/screenshots/player.png" width="270" alt="Player with speed and sleep timer">

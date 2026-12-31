@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "BackgroundTimer.h"
 #include "Http.h"
+#include "Importer.h"
 #include "Player.h"
 #include "Podcasts.h"
 
@@ -28,8 +29,12 @@ Q_DECL_EXPORT int main(int argc, char **argv)
     Podcasts podcasts;
     BackgroundTimer background;
     bb::system::InvokeManager invoke;
-    // The only request that this app takes, see bar-descriptor.xml.
-    QObject::connect(&invoke, SIGNAL(invoked(const bb::system::InvokeRequest &)), &podcasts, SLOT(onNotificationOpened()));
+    Importer importer;
+    // A tap on a notification, or files from the Share menu: see bar-descriptor.xml.
+    QObject::connect(&invoke, SIGNAL(invoked(const bb::system::InvokeRequest &)), &podcasts, SLOT(onInvoked(const bb::system::InvokeRequest &)));
+    QObject::connect(&invoke, SIGNAL(invoked(const bb::system::InvokeRequest &)), &importer, SLOT(onInvoked(const bb::system::InvokeRequest &)));
+    QObject::connect(&importer, SIGNAL(imported()), &player, SLOT(showAudiobooks()));
+    QObject::connect(&importer, SIGNAL(logLine(QString)), &player, SLOT(log(QString)));
     QObject::connect(&background, SIGNAL(message(QString)), &player, SLOT(log(QString)));
     QObject::connect(&podcasts, SIGNAL(filesChanged()), &player, SLOT(rescan()));
     QObject::connect(&podcasts, SIGNAL(logLine(QString)), &player, SLOT(log(QString)));
@@ -37,6 +42,7 @@ Q_DECL_EXPORT int main(int argc, char **argv)
     qml->setContextProperty("_player", &player);
     qml->setContextProperty("_podcasts", &podcasts);
     qml->setContextProperty("_background", &background);
+    qml->setContextProperty("_importer", &importer);
     AbstractPane *root = qml->createRootObject<AbstractPane>();
     Application::instance()->setScene(root);
     // Active Frame on the home screen.

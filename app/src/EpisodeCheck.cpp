@@ -15,7 +15,7 @@
 namespace {
 
 const char kCaFile[] = "app/native/assets/cacert.pem";
-const char kUserAgent[] = "User-Agent: PodBerry/0.4 (BlackBerry 10)";
+const char kUserAgent[] = "User-Agent: PodBerry/0.5 (BlackBerry 10)";
 const int kTimeoutMs = 15000;
 // Feeds list their newest episodes first and can be many MB long. The beginning is enough,
 // and saves mobile data and the little memory that a background program gets.

@@ -10,7 +10,7 @@
 struct Feed {
     QString title;
     QString author;
-    QVariantList episodes; // newest first: { title, url, type, date, duration, file }
+    QVariantList episodes; // newest first: { title, url, type, size, date, duration, file }
     QString error;         // empty when at least the head of the feed was readable
     bool complete;         // false when the end is missing or not readable
     Feed() : complete(false) {}

@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: MIT
 import bb.cascades 1.4
 
+// The episodes of a show. Also shows podcasts from the search that are not subscribed.
 Page {
     id: showPage
     property string feed: ""
     property string showTitle: ""
+    property bool subscribed: false
+    property bool onlyDownloaded: false
     titleBar: TitleBar {
         title: showPage.showTitle
     }
@@ -16,18 +19,26 @@ Page {
     ]
     actions: [
         ActionItem {
+            title: qsTr("Select episodes")
+            imageSource: "asset:///images/ic_select.png"
+            ActionBar.placement: ActionBarPlacement.OnBar
+            onTriggered: episodeList.multiSelectHandler.active = true
+        },
+        ActionItem {
             title: qsTr("Check for new episodes")
+            enabled: showPage.subscribed
             ActionBar.placement: ActionBarPlacement.InOverflow
             onTriggered: _podcasts.refresh(showPage.feed)
         },
         ActionItem {
             title: qsTr("Stop downloads")
-            enabled: _podcasts.downloading
+            enabled: _podcasts.downloadText != ""
             ActionBar.placement: ActionBarPlacement.InOverflow
             onTriggered: _podcasts.cancelAllDownloads()
         },
         ActionItem {
             title: qsTr("Unsubscribe")
+            enabled: showPage.subscribed
             ActionBar.placement: ActionBarPlacement.InOverflow
             onTriggered: {
                 _podcasts.unsubscribe(showPage.feed);
@@ -39,6 +50,14 @@ Page {
         Container {
             leftPadding: ui.du(2)
             rightPadding: ui.du(2)
+            horizontalAlignment: HorizontalAlignment.Fill
+            Button {
+                visible: !showPage.subscribed
+                text: qsTr("Subscribe")
+                topMargin: ui.du(2)
+                horizontalAlignment: HorizontalAlignment.Center
+                onClicked: _podcasts.subscribe(showPage.feed)
+            }
             Label {
                 text: _podcasts.status
                 visible: _podcasts.status != ""
@@ -46,7 +65,7 @@ Page {
             }
             Label {
                 text: _podcasts.downloadText
-                visible: _podcasts.downloading
+                visible: _podcasts.downloadText != ""
                 multiline: true
                 textStyle.base: SystemDefaults.TextStyles.SubtitleText
             }
@@ -56,11 +75,49 @@ Page {
                 horizontalAlignment: HorizontalAlignment.Center
             }
         }
+        SegmentedControl {
+            id: filterControl
+            horizontalAlignment: HorizontalAlignment.Fill
+            Option {
+                text: qsTr("All")
+            }
+            Option {
+                text: qsTr("Downloaded")
+            }
+            onSelectedIndexChanged: {
+                showPage.onlyDownloaded = filterControl.selectedIndex == 1;
+                showPage.fill();
+            }
+        }
+        Label {
+            visible: showPage.onlyDownloaded && episodeList.count == 0
+            text: qsTr("No downloaded episodes. Tap an episode under All to download it.")
+            multiline: true
+        }
         ListView {
             id: episodeList
+            property int count: 0
+            property int selected: 0
             dataModel: ArrayDataModel {
                 id: episodeModel
             }
+            multiSelectHandler {
+                status: qsTr("%1 selected").arg(episodeList.selected)
+                actions: [
+                    ActionItem {
+                        title: qsTr("Download")
+                        enabled: episodeList.selected > 0
+                        imageSource: "asset:///images/ic_download.png"
+                        onTriggered: episodeList.forSelected("")
+                    },
+                    DeleteActionItem {
+                        title: qsTr("Delete download")
+                        enabled: episodeList.selected > 0
+                        onTriggered: episodeList.forSelected("downloaded")
+                    }
+                ]
+            }
+            onSelectionChanged: episodeList.selected = episodeList.selectionList().length
             listItemComponents: [
                 ListItemComponent {
                     type: ""
@@ -68,9 +125,19 @@ Page {
                         id: episodeItem
                         title: ListItemData.title
                         description: ListItemData.description
+                        imageSource: ListItemData.state == "downloaded" ? "asset:///images/ep_downloaded.png"
+                            : ListItemData.state == "waiting" ? "asset:///images/ep_waiting.png"
+                            : "asset:///images/ep_server.png"
+                        imageSpaceReserved: true
                         contextActions: [
                             ActionSet {
                                 title: ListItemData.title
+                                ActionItem {
+                                    title: qsTr("Download")
+                                    imageSource: "asset:///images/ic_download.png"
+                                    enabled: ListItemData.state == ""
+                                    onTriggered: episodeItem.ListItem.view.startDownload(ListItemData.path)
+                                }
                                 ActionItem {
                                     title: qsTr("Stop download")
                                     enabled: ListItemData.state == "waiting"
@@ -95,16 +162,43 @@ Page {
                     _podcasts.download(showPage.feed, item.path);
                 }
             }
+            function startDownload(path) {
+                _podcasts.download(showPage.feed, path);
+            }
             function stopDownload(path) {
                 _podcasts.cancelDownload(path);
             }
             function removeDownload(path) {
                 _podcasts.removeDownload(path);
             }
+            // Downloads (state "") or deletes (state "downloaded") the selected episodes.
+            function forSelected(state) {
+                var chosen = episodeList.selectionList();
+                var paths = [];
+                for (var i = 0; i < chosen.length; ++i) {
+                    var item = episodeModel.data(chosen[i]);
+                    if (item.state == state)
+                        paths.push(item.path);
+                }
+                // The list changes with every download, so the selection is read first.
+                episodeList.clearSelection();
+                for (var j = 0; j < paths.length; ++j) {
+                    if (state == "")
+                        episodeList.startDownload(paths[j]);
+                    else
+                        episodeList.removeDownload(paths[j]);
+                }
+            }
         }
     }
     function fill() {
-        var list = _podcasts.episodes(showPage.feed);
+        showPage.subscribed = _podcasts.subscribed(showPage.feed);
+        var all = _podcasts.episodes(showPage.feed);
+        var list = [];
+        for (var k = 0; k < all.length; ++k)
+            if (!showPage.onlyDownloaded || all[k].state == "downloaded")
+                list.push(all[k]);
+        episodeList.count = list.length;
         // Same episodes: only refresh the texts, so the list keeps its scroll position.
         if (list.length == episodeModel.size()) {
             for (var i = 0; i < list.length; ++i)

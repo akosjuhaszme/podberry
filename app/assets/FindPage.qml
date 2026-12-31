@@ -43,7 +43,7 @@ Page {
             ]
             onTriggered: {
                 var item = resultModel.data(indexPath);
-                _podcasts.subscribe(item.feed, item.title);
+                _podcasts.preview(item.feed, item.title);
             }
         }
     }
@@ -53,15 +53,14 @@ Page {
         for (var i = 0; i < list.length; ++i)
             resultModel.append(list[i]);
     }
-    function onAdded(feed) {
-        // Only while this page is in front: a subscription may finish later.
+    function onReady(feed) {
+        // Only while this page is in front: the answer may come later.
         if (nav.top != findPage) return;
-        _player.section = 1;
-        nav.openShow(feed, "");
+        nav.openShow(feed);
     }
     onCreationCompleted: {
         _podcasts.resultsChanged.connect(findPage.fill);
-        _podcasts.showAdded.connect(findPage.onAdded);
+        _podcasts.showReady.connect(findPage.onReady);
         findPage.fill();
         searchField.requestFocus();
     }

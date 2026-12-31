@@ -74,6 +74,10 @@ public:
     // Newest line first. Also written to Documents/PodBerry/log.txt.
     QString logText() const { return m_log.join("\n"); }
 
+    static bool isFinished(const QString &path);
+    // "Finished", "12:00 of 45:00", or "" for a file that was not started.
+    static QString progressText(const QString &path);
+
     // Files of one folder: { path, title, description }.
     Q_INVOKABLE QVariantList files(const QString &folder) const;
     // Opens a file at its remembered position and starts it. Does nothing
@@ -90,6 +94,7 @@ public:
 
 public Q_SLOTS:
     void rescan();
+    void showAudiobooks(); // after an import
     void log(const QString &text);
 
 Q_SIGNALS:

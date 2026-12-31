@@ -70,19 +70,13 @@ NavigationPane {
                 onTriggered: nav.push(findPageDefinition.createObject())
             },
             ActionItem {
-                title: qsTr("Check for new episodes")
+                title: _player.section == 1 ? qsTr("Check for new episodes") : qsTr("Rescan")
                 ActionBar.placement: ActionBarPlacement.InOverflow
-                onTriggered: _podcasts.refreshAll()
-            },
-            ActionItem {
-                title: qsTr("Rescan")
-                ActionBar.placement: ActionBarPlacement.InOverflow
-                onTriggered: _player.rescan()
-            },
-            ActionItem {
-                title: qsTr("Log")
-                ActionBar.placement: ActionBarPlacement.InOverflow
-                onTriggered: nav.push(logPageDefinition.createObject())
+                onTriggered: {
+                    if (_player.section == 1)
+                        _podcasts.refreshAll();
+                    _player.rescan();
+                }
             }
         ]
         Container {
@@ -140,10 +134,15 @@ NavigationPane {
                 horizontalAlignment: HorizontalAlignment.Center
             }
             Label {
+                visible: _importer.text != ""
+                text: _importer.text
+                horizontalAlignment: HorizontalAlignment.Center
+            }
+            Label {
                 visible: !_player.scanning && libraryPage.itemCount == 0
                 multiline: true
-                text: _player.section == 0 ? qsTr("No audiobooks yet. Copy them to documents/PodBerry/Audiobooks on the phone, one folder for each book, then choose Rescan.")
-                    : _player.section == 1 ? qsTr("No podcasts yet. Tap Find podcasts to subscribe to one, or copy files to documents/PodBerry/Podcasts on the phone and choose Rescan.")
+                text: _player.section == 0 ? qsTr("No audiobooks yet. In the File Manager, touch and hold an audio file, then choose Share and PodBerry. You can also copy books to documents/PodBerry/Audiobooks, one folder for each book, and choose Rescan.\n\nSettings: swipe down from the top of the screen.")
+                    : _player.section == 1 ? qsTr("No podcasts yet. Tap Find podcasts to look for one and subscribe.\n\nSettings for downloads: swipe down from the top of the screen.")
                     : qsTr("No audio files in the music and downloads folders.")
             }
             Label {
@@ -152,8 +151,10 @@ NavigationPane {
                 multiline: true
             }
             Label {
-                visible: _podcasts.downloading
+                visible: _podcasts.downloadText != ""
                 text: _podcasts.downloadText
+                multiline: true
+                autoSize.maxLineCount: 2
                 textStyle.base: SystemDefaults.TextStyles.SubtitleText
             }
             ListView {
@@ -173,7 +174,7 @@ NavigationPane {
                 onTriggered: {
                     var item = folderModel.data(indexPath);
                     if (item.feed) {
-                        nav.openShow(item.feed, item.title);
+                        nav.openShow(item.feed);
                         return;
                     }
                     var page = folderPageDefinition.createObject();
@@ -210,14 +211,10 @@ NavigationPane {
         libraryPage.itemCount = folderModel.size();
     }
 
-    function openShow(feed, title) {
+    function openShow(feed) {
         var page = showPageDefinition.createObject();
         page.feed = feed;
-        page.showTitle = title;
-        var shows = _podcasts.shows;
-        for (var i = 0; i < shows.length; ++i)
-            if (shows[i].feed == feed)
-                page.showTitle = shows[i].title;
+        page.showTitle = _podcasts.titleOf(feed);
         page.fill();
         nav.push(page);
         _podcasts.markSeen(feed);

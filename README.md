@@ -4,7 +4,7 @@ Native BlackBerry 10 (Cascades) player for podcasts and audiobooks. It subscribe
 
 **A rooted BlackBerry 10 phone with Development Mode is required** to install the unsigned `.bar` (CI artifact `podberry-dev-bar`).
 
-Status: **0.4.0 alpha**. Playback works on a BlackBerry Passport, also with the screen locked. The notifications for new episodes (new in 0.4.0) have not been tried on a phone yet.
+Status: **0.5.0 alpha**. Playback works on a BlackBerry Passport, also with the screen locked. The notifications for new episodes (0.4.0), and the download settings and the import from the Share menu (0.5.0), have not been tried on a phone yet.
 
 <p>
   <img src="docs/screenshots/player.png" width="270" alt="Player with speed and sleep timer">
@@ -29,13 +29,17 @@ Cover pictures belong to their owners and are not covered by the MIT license.
 - Keys: Space play or pause, N next file, P previous file, F forward 30 s, R back 30 s (in the player); S find podcasts, R check for new episodes, C continue listening (in the library); T top and B bottom in the lists.
 - The Active Frame on the home screen shows the cover picture, the title and the position.
 - Touch and hold a file to start it from the beginning or mark it as finished.
-- **Log** in the menu shows what the player did. The same text is in `Documents/PodBerry/log.txt` (no file names).
+- To add audiobooks, share audio files from the File Manager and choose PodBerry: they are copied to `documents/PodBerry/Audiobooks`. Several files shared together get a folder of their own. The original files stay where they are.
+- **Settings** and **About** are in the menu that opens with a swipe down from the top.
+- **Log** at the bottom of Settings shows what the player did. The same text is in `Documents/PodBerry/log.txt` (no file names).
 
 ## Podcasts
 - **Find podcasts** searches Apple's public podcast directory (free, no account). You can also enter the address of an RSS feed (`feed://` links work too) or a link to a show on podcasts.apple.com.
-- Tap an episode to download it, tap it again to play it. Episodes are saved in `documents/PodBerry/Podcasts/<show>`.
+- A tap on a search result shows its episodes. Nothing is subscribed until you choose **Subscribe**; single episodes can be downloaded without it.
+- Tap an episode to download it, tap it again to play it, or choose **Select episodes** to download or delete several. The sign in front shows its state: grey arrow (on the server), orange dots (waiting or downloading), green tick (downloaded). Episodes are saved in `documents/PodBerry/Podcasts/<show>`.
 - Feeds are checked when you start the app, at most every 6 hours, or with **Check for new episodes**.
 - New episodes also appear as notifications in the Hub while the app is closed: a small background program looks at the feeds every 6 hours (or every 3 hours, or not at all; see **Settings**). It reads only the beginning of each feed (256 KB), downloads no episodes, and the first check of a show reports nothing.
+- **Settings** can download the newest 1 to 10 episodes of every subscription by itself (while the app is open or minimised), allow downloads over mobile data (off at first: episodes then wait for Wi-Fi), and limit the space for episodes. When the space is full, the oldest finished episodes are deleted; others never are.
 - You can search and check for new episodes while a download is running.
 - Downloads continue after a lost connection when the server allows it.
 - HTTPS goes through a bundled Mbed TLS, because the phone's own TLS is too old for many servers.

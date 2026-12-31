@@ -4,7 +4,7 @@ Native BlackBerry 10 (Cascades) player for podcasts and audiobooks. It subscribe
 
 **A rooted BlackBerry 10 phone with Development Mode is required** to install the unsigned `.bar` (CI artifact `podberry-dev-bar`).
 
-Status: **0.5.3 alpha**. Playback works on a BlackBerry Passport, also with the screen locked. The notifications for new episodes (0.4.0), and the download settings and the import from the Share menu (0.5.0), have not been tried on a phone yet.
+Status: **0.5.4 alpha**. Playback works on a BlackBerry Passport, also with the screen locked. The notifications for new episodes (0.4.0), and the download settings and the import from the Share menu (0.5.0), have not been tried on a phone yet.
 
 <p>
   <img src="docs/screenshots/player.png" width="270" alt="Player with speed and sleep timer">
@@ -25,7 +25,7 @@ Cover pictures belong to their owners and are not covered by the MIT license.
 - **Continue listening** above the list follows the section: it offers the file you played last there.
 - Shows the cover picture stored in M4B, M4A, MP3 and FLAC files, or `cover.jpg` / `folder.jpg` from the same folder.
 - A file keeps its position when you move it to another folder.
-- **Shuffle** in the player plays in random order without repeats: songs from the whole `music` folder, or the downloaded episodes of a podcast that you have not finished. Audiobooks always keep their order.
+- **Shuffle**, the switch under the progress bar of the player, plays in random order without repeats: songs from the whole `music` folder, or the downloaded episodes of a podcast that you have not finished. Audiobooks always keep their order.
 - Sleep timer (15 to 60 minutes, or the end of the file) and playback speed (0.8 to 2 times).
 - Keys: Space play or pause, N next file, P previous file, F forward 30 s, R back 30 s (in the player); S find podcasts, R check for new episodes, C continue listening (in the library); T top and B bottom in the lists.
 - The Active Frame on the home screen shows the cover picture, the title and the position.

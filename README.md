@@ -4,7 +4,7 @@ Native BlackBerry 10 (Cascades) player for podcasts and audiobooks. It subscribe
 
 **A rooted BlackBerry 10 phone with Development Mode is required** to install the unsigned `.bar` (CI artifact `podberry-dev-bar`).
 
-Status: **0.6.0 alpha**. Playback works on a BlackBerry Passport, also with the screen locked. The notifications for new episodes (0.4.0), and the download settings and the import from the Share menu (0.5.0), have not been tried on a phone yet.
+Status: **0.7.0 alpha**. Playback works on a BlackBerry Passport, also with the screen locked. The notifications for new episodes (0.4.0), and the download settings and the import from the Share menu (0.5.0), have not been tried on a phone yet.
 
 <p>
   <img src="docs/screenshots/player.png" width="270" alt="Player with speed and sleep timer">
@@ -51,4 +51,4 @@ License: MIT.
 
 ## Feedback
 
-Swipe down from the top > *About* > *Send feedback* opens the phone's mail composer with the app and phone version filled in. The app's log goes in only if you tick it, with names and links hidden, and nothing is sent until you press Send. You can also use the [form on GitHub](https://github.com/akosjuhaszme/podberry/issues/new/choose).
+Swipe down from the top > *About* > *Bug report / feedback* is a short form that opens the phone's mail composer with your text and the app and phone version filled in. The app's log goes in only if you tick it, with names and links hidden, and nothing is sent until you press Send. You can also use the [form on GitHub](https://github.com/akosjuhaszme/podberry/issues/new/choose).

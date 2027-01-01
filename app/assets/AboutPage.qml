@@ -166,7 +166,8 @@ Page {
                         title: qsTr("Podcasts")
                         text: qsTr("Find podcasts: search, or enter the address of a feed.") + "\n" +
                           qsTr("Tap an episode to download it, tap it again to play it.") + "\n" +
-                          qsTr("Settings: automatic downloads, mobile data, space for episodes and notifications.")
+                          qsTr("Settings: automatic downloads, mobile data, space for episodes and notifications.") + "\n" +
+                          qsTr("Settings > Subscriptions: save your podcasts to an OPML file, or add the podcasts of such a file, also from another app.")
                     }
                     InfoSection {
                         title: qsTr("Audiobooks and music")

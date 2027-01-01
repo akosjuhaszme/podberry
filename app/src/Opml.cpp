@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 #include "Opml.h"
 
+#include <QStringList>
 #include <QVariantMap>
+#include <QXmlStreamReader>
 #include <QXmlStreamWriter>
 
 QByteArray writeOpml(const QVariantList &shows)
@@ -43,4 +45,42 @@ QByteArray writeOpml(const QVariantList &shows)
     xml.writeEndDocument();
 
     return bytes;
+}
+
+QVariantList readOpml(const QByteArray &xml)
+{
+    QVariantList shows;
+    QStringList seen;
+    QXmlStreamReader x(xml);
+
+    while (!x.atEnd()) {
+        if (x.readNext() != QXmlStreamReader::StartElement || x.name() != "outline") {
+            continue;
+        }
+
+        const QString feed = x.attributes().value("xmlUrl").toString().trimmed();
+        if (!feed.startsWith("http://", Qt::CaseInsensitive) && !feed.startsWith("https://", Qt::CaseInsensitive)) {
+            continue;
+        }
+
+        if (seen.contains(feed)) {
+            continue;
+        }
+
+        QString title = x.attributes().value("title").toString();
+        if (title.isEmpty()) {
+            title = x.attributes().value("text").toString();
+        }
+        if (title.isEmpty()) {
+            title = feed;
+        }
+
+        QVariantMap show;
+        show["title"] = title;
+        show["feed"] = feed;
+        shows << show;
+        seen << feed;
+    }
+
+    return shows;
 }

@@ -6,6 +6,7 @@
 #include "HttpUtil.h"
 #include "NetWorker.h"
 #include "Network.h"
+#include "Opml.h"
 #include "PlayUtil.h"
 #include "Player.h"
 
@@ -25,6 +26,8 @@
 namespace {
 
 const char kPodcastDir[] = "/accounts/1000/shared/documents/PodBerry/Podcasts";
+const char kSubscriptionDir[] = "/accounts/1000/shared/documents/PodBerry";
+const int kMaxOpmlBytes = 2 * 1024 * 1024;
 const uint kAutoRefreshSeconds = 6 * 3600;
 
 const int kMaxHandled = 30; // more than autoCount can be
@@ -162,6 +165,59 @@ int Podcasts::maxStorage() const { return QSettings().value("podcasts/maxStorage
 int Podcasts::autoCount() const { return qBound(0, QSettings().value("podcasts/autoCount", 0).toInt(), 10); }
 bool Podcasts::mobileData() const { return QSettings().value("podcasts/mobileData", false).toBool(); }
 QString Podcasts::usedText() const { return sizeText(usedBytes()); }
+
+QString Podcasts::saveSubscriptions() const
+{
+    if (m_shows.isEmpty())
+        return tr("There are no subscriptions to save.");
+    QDir().mkpath(kSubscriptionDir);
+    const QString path = QString(kSubscriptionDir) + "/subscriptions.opml", part = path + ".part";
+    const QByteArray bytes = writeOpml(shows());
+    QFile f(part);
+    const bool ok = f.open(QIODevice::WriteOnly | QIODevice::Truncate) && f.write(bytes) == bytes.size() && f.flush();
+    f.close();
+    if (ok && (!QFile::exists(path) || QFile::remove(path)) && QFile::rename(part, path))
+        return tr("Saved: documents/PodBerry/subscriptions.opml");
+    QFile::remove(part);
+    return tr("The file cannot be written.");
+}
+
+QString Podcasts::addSubscriptions(const QString &file)
+{
+    QFile f(file);
+    if (!f.open(QIODevice::ReadOnly))
+        return tr("The file cannot be read.");
+    const QByteArray bytes = f.read(kMaxOpmlBytes);
+    f.close();
+    const QVariantList list = readOpml(bytes);
+    if (list.isEmpty())
+        return tr("There are no podcasts in this file.");
+    int count = 0;
+    QStringList added;
+    for (int i = 0; i < list.size(); ++i) {
+        const QVariantMap m = list.at(i).toMap();
+        const QString feed = m.value("feed").toString();
+        if (!feed.isEmpty() && !subscribed(feed)) {
+            Show s;
+            s.feed = feed;
+            s.title = m.value("title").toString();
+            if (s.title.isEmpty())
+                s.title = feed;
+            s.folder = freeFolder(s.title);
+            s.seen = QDateTime::currentDateTime().toTime_t();
+            m_shows << s;
+            added << feed;
+            ++count;
+        }
+    }
+    if (count == 0)
+        return tr("You are already subscribed to all of them.");
+    saveList();
+    Q_EMIT showsChanged();
+    for (int i = 0; i < added.size(); ++i)
+        refresh(added.at(i));
+    return tr("Podcasts added: %1").arg(count);
+}
 
 void Podcasts::setMaxStorage(int mb)
 {

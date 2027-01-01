@@ -32,7 +32,7 @@ target_link_libraries(feedcore PUBLIC mbedtls_bundled)
 add_executable(podberry src/main.cpp src/Player.cpp src/Podcasts.cpp src/NetWorker.cpp src/Cover.cpp
     src/BackgroundTimer.cpp src/DownloadRules.cpp src/Importer.cpp src/Feedback.cpp src/LogScrub.cpp src/Network.cpp src/Shuffle.cpp src/Opml.cpp ${MOC_SOURCES})
 target_link_libraries(podberry PRIVATE feedcore
-    bbcascades bbmultimedia bbdevice bbplatform bbsystem bbdata bb QtDeclarative QtScript QtSvg QtSql QtXmlPatterns QtGui QtNetwork bps socket QtCore)
+    bbcascades bbcascadespickers bbmultimedia bbdevice bbplatform bbsystem bbdata bb QtDeclarative QtScript QtSvg QtSql QtXmlPatterns QtGui QtNetwork bps socket QtCore)
 
 qt4_wrap_cpp(HEADLESS_MOC src/HeadlessRunner.h src/EpisodeCheck.h)
 add_executable(podberry-headless src/headless.cpp src/HeadlessRunner.cpp src/EpisodeCheck.cpp src/NewEpisodes.cpp ${HEADLESS_MOC})

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import bb.cascades 1.4
+import bb.cascades.pickers 1.0
 
 Page {
     id: settingsPage
@@ -114,6 +115,26 @@ Page {
                 textStyle.base: SystemDefaults.TextStyles.SmallText
             }
             Header {
+                title: qsTr("Subscriptions")
+                topMargin: ui.du(3)
+            }
+            Button {
+                text: qsTr("Save to a file")
+                horizontalAlignment: HorizontalAlignment.Fill
+                onClicked: fileLabel.text = _podcasts.saveSubscriptions()
+            }
+            Button {
+                text: qsTr("Add from a file")
+                horizontalAlignment: HorizontalAlignment.Fill
+                onClicked: filePicker.open()
+            }
+            Label {
+                id: fileLabel
+                text: qsTr("An OPML file, other podcast apps can read and write it too. Adding never removes a podcast.")
+                multiline: true
+                textStyle.base: SystemDefaults.TextStyles.SmallText
+            }
+            Header {
                 title: qsTr("New episodes")
                 topMargin: ui.du(3)
             }
@@ -165,6 +186,16 @@ Page {
             if (drop.at(i).value == value && drop.selectedIndex != i)
                 drop.selectedIndex = i;
     }
+    attachedObjects: [
+        FilePicker {
+            id: filePicker
+            type: FileType.Other
+            mode: FilePickerMode.Picker
+            title: qsTr("Choose an OPML file")
+            directories: ["/accounts/1000/shared/documents/PodBerry", "/accounts/1000/shared/downloads"]
+            onFileSelected: fileLabel.text = _podcasts.addSubscriptions(selectedFiles[0])
+        }
+    ]
     onCreationCompleted: {
         _background.reload();
         settingsPage.choose(autoDrop, _podcasts.autoCount);

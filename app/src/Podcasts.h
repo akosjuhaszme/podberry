@@ -51,6 +51,9 @@ public:
     bool mobileData() const;
     void setMobileData(bool on);
     Q_INVOKABLE QString usedText() const;
+    // The subscriptions as an OPML file in documents/PodBerry. Both return a text for the user.
+    Q_INVOKABLE QString saveSubscriptions() const;
+    Q_INVOKABLE QString addSubscriptions(const QString &file);
 
     // A name to search for, or the http(s) address of a feed to look at.
     Q_INVOKABLE void search(const QString &text);

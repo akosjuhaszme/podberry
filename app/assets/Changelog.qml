@@ -6,6 +6,10 @@ import bb.cascades 1.4
 Container {
     horizontalAlignment: HorizontalAlignment.Fill
     InfoSection {
+        title: "0.8.0 (2027-01-01)"
+        text: "- Save your subscriptions to a file and add them again, in Settings."
+    }
+    InfoSection {
         title: "0.7.0 (2027-01-01)"
         text: "- About page with Help and Changelog.\n- Feedback form with a category, a subject and a description."
     }

@@ -31,6 +31,7 @@ Cover pictures belong to their owners and are not covered by the MIT license.
 - The Active Frame on the home screen shows the cover picture, the title and the position.
 - Touch and hold a file to start it from the beginning or mark it as finished.
 - To add audiobooks, share audio files from the File Manager and choose PodBerry: they are copied to `documents/PodBerry/Audiobooks`. Several files shared together get a folder of their own. The original files stay where they are.
+- Subscriptions can be saved to an OPML file and added from one, also from other podcast apps.
 - **Settings** and **About** are in the menu that opens with a swipe down from the top.
 - **Log** at the bottom of Settings shows what the player did. The same text is in `Documents/PodBerry/log.txt` (no file names).
 

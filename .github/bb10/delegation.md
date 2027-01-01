@@ -7,7 +7,8 @@ From about forty merged changes that Gemini and other free models wrote for our 
    Big issues ended with no change at all.
 2. Name every file to edit by its full path (`app/src/Player.cpp`). The workflow puts named files into the chat; a model that has to ask
    for a file often edits nothing.
-3. Name the topic files the task needs, for example `.github/bb10/qml.md`. They are loaded the same way. At most two or three.
+3. Name the topic files the task needs, for example `.github/bb10/qml.md`. The workflow loads them read-only.
+   One or two are enough, four is the limit.
 4. Give exact API facts: the property, the signature, the JSON of a real answer. Models invent column names, fields and properties.
    A short code sample of the call is worth more than a paragraph.
 5. Say what must not change, and how a person will test it.

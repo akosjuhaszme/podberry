@@ -55,6 +55,39 @@ int main()
     CHECK(result.contains("<opml version=\"2.0\">"));
     CHECK(result.contains("<head><title>PodBerry subscriptions</title></head>"));
 
+    // Test readOpml
+    QVariantList readBack = readOpml(result);
+    CHECK(readBack.size() == 3);
+    CHECK(readBack.at(0).toMap().value("title").toString() == "A & B");
+    CHECK(readBack.at(0).toMap().value("feed").toString() == "https://a.example/feed?x=1&y=2");
+    CHECK(readBack.at(1).toMap().value("title").toString() == QString::fromUtf8("Gr\xc3\xbcn"));
+    CHECK(readBack.at(2).toMap().value("title").toString() == "https://c.example/feed");
+
+    // Groups and duplicates
+    QByteArray nested =
+        "<opml version=\"2.0\"><body>"
+        "  <outline title=\"Group\">"
+        "    <outline title=\"Inner\" xmlUrl=\"https://inner.example/rss\"/>"
+        "  </outline>"
+        "  <outline text=\"Duplicate\" xmlUrl=\"https://inner.example/rss\"/>"
+        "  <outline title=\"FTP\" xmlUrl=\"ftp://x.example/a\"/>"
+        "</body></opml>";
+    QVariantList nestedList = readOpml(nested);
+    CHECK(nestedList.size() == 1);
+    CHECK(nestedList.at(0).toMap().value("title").toString() == "Inner");
+
+    // Invalid XML
+    CHECK(readOpml("not xml").isEmpty());
+
+    // Truncated XML
+    QByteArray truncated =
+        "<opml><body>"
+        "  <outline title=\"First\" xmlUrl=\"https://first.example/rss\"/>"
+        "  <outline title=\"Sec";
+    QVariantList truncatedList = readOpml(truncated);
+    CHECK(truncatedList.size() == 1);
+    CHECK(truncatedList.at(0).toMap().value("title").toString() == "First");
+
     printf(failures ? "opml: %d failed\n" : "opml: ok\n", failures);
     return failures ? 1 : 0;
 }

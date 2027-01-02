@@ -28,6 +28,10 @@ if pkg-config --exists Qt5Core 2>/dev/null; then
   "$out/cover"
   g++ -std=c++11 $flags -fPIC tests/test_opml.cpp app/src/Opml.cpp $(pkg-config --cflags --libs Qt5Core) -o "$out/opml"
   "$out/opml"
+  if [ -f tests/test_playqueue.cpp ]; then
+    g++ -std=c++11 $flags -fPIC tests/test_playqueue.cpp app/src/PlayQueue.cpp $(pkg-config --cflags --libs Qt5Core) -o "$out/playqueue"
+    "$out/playqueue"
+  fi
 else
   echo "feed and cover tests skipped (no Qt 5)"
 fi
